@@ -150,12 +150,8 @@ async function play(){
   await say("THOMAS","My Lord and my God!");
   face = jesus.g; await J("Happy are those who have not seen me and yet believe.");
   await N("...I think I wanted to see first, too.");
-  await verse("John 21","Later, by the <mark>Sea of Galilee</mark>, Jesus made breakfast for his friends and forgave <mark>Peter</mark>.");
-  await verse("Matthew 28:19","<mark>Go and make disciples</mark> of all nations.");
-  await verse("Acts 1:3, 9","Jesus was seen for <mark>40 days</mark>. Then he was <mark>taken up to heaven</mark>.");
-  await verse("Acts 2","Then God sent the <mark>Holy Spirit</mark>, and his friends told everyone.");
-  await N("He forgave Peter..."); await L("Yes."); await N("Maybe I can learn to forgive too.");
-  await fade(1,"To Jerusalem"); location.href = "story5.html";
+  await N("What happens now?"); await L("Come. His friends are going to Galilee.");
+  await fade(1,"Galilee"); location.href = "story5.html";
 }
 function resize(){ camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); }
 addEventListener("resize",resize); resize();
