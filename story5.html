@@ -1,55 +1,25 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>The Living Word: Jerusalem</title>
-<style>
-*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
-html,body{width:100%;height:100%;overflow:hidden;touch-action:none;font-family:Georgia,serif;color:#fff3d6}
-body{background:linear-gradient(#7fb0dc,#e8d8b8 55%)}
-canvas{position:fixed;inset:0}
-.box{position:fixed;left:14px;right:14px;background:rgba(48,32,18,.86);border:1.5px solid #d9b36a;border-radius:16px;padding:12px;line-height:1.45}
-#goal{top:calc(10px + env(safe-area-inset-top));text-align:center;font-size:14px}
-#talk{bottom:calc(170px + env(safe-area-inset-bottom))}
-#stick{position:fixed;left:24px;bottom:calc(28px + env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:#fff3;border:2px solid #fff9}
-#knob{position:absolute;left:35px;top:35px;width:46px;height:46px;border-radius:50%;background:#fffb}
-</style>
-</head>
-<body>
-<div id="goal" class="box">Jerusalem. Walk around and explore.</div>
-<div id="talk" class="box" hidden></div>
-<div id="stick"><div id="knob"></div></div>
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>The Living Word: Before He Went Up</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}html,body{height:100%;overflow:hidden;touch-action:none;font-family:sans-serif}canvas{position:fixed;inset:0}
+#goal{position:fixed;top:calc(10px + env(safe-area-inset-top));left:14px;right:14px;text-align:center;font:14px Georgia,serif;color:#fff3d6;background:#2c1e12cc;border-radius:12px;padding:8px}
+#bub{position:fixed;z-index:3;width:230px;background:#fff;color:#111;border:3px solid #111;border-radius:48%/38%;padding:16px 20px;text-align:center;font-weight:bold;font-size:15px;line-height:1.35}
+#bub:after{content:"▼";display:block;font-size:10px;margin-top:4px}#bub.verse{border-radius:12px;background:#fff7e0}mark{background:#ffd84d}small{display:block;margin-top:6px;font-weight:normal}#bub.me{border-radius:8px;border-style:double;border-width:6px}
+#stick{position:fixed;left:24px;bottom:calc(28px + env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:#fff3;border:2px solid #fff9}#knob{position:absolute;left:35px;top:35px;width:46px;height:46px;border-radius:50%;background:#fffb}
+#fade{position:fixed;inset:0;z-index:2;background:#000;display:flex;align-items:center;justify-content:center;color:#fff0c2;font:28px Georgia,serif;pointer-events:none;transition:opacity 1.5s}[hidden]{display:none!important}</style></head><body>
+<div id="goal" hidden></div><div id="bub" hidden></div><div id="stick" hidden><div id="knob"></div></div><div id="fade"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id), T = THREE;
-let cfg = {master:70, sfx:80, quality:"medium", muted:false};
+let cfg = {master:70, muted:false};
 try { Object.assign(cfg, JSON.parse(localStorage.getItem("tlw_settings"))); localStorage.setItem("tlw_chapter","story5.html"); } catch(e) {}
-const low = cfg.quality === "low", R = n => { const v = Math.sin(n*91.7)*43758.5; return v - Math.floor(v); };
-const H = (x,z) => Math.max(0,-z)*.045 + .25*Math.sin(x*.21)*Math.cos(z*.17);
-
-const renderer = new T.WebGLRenderer({alpha:true, antialias:!low});
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, low ? 1 : 1.5));
-renderer.shadowMap.enabled = !low;
+const renderer = new T.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
 document.body.prepend(renderer.domElement);
-const scene = new T.Scene(), camera = new T.PerspectiveCamera(65,1,.1,150);
+const scene = new T.Scene(), camera = new T.PerspectiveCamera(65,1,.1,150), shot = new T.PerspectiveCamera(40,4/3,.1,150);
 camera.rotation.order = "YXZ";
-scene.fog = new T.Fog(0xe8d8b8, 30, 90);
-scene.add(new T.HemisphereLight(0xfff2da, 0x8a6a4a, .7));
-const sun = new T.DirectionalLight(0xffdca0, .75); sun.position.set(18,30,12); sun.castShadow = true;
-Object.assign(sun.shadow.camera, {left:-40,right:40,top:45,bottom:-45}); sun.shadow.mapSize.set(1024,1024); scene.add(sun);
-
-const cube = new T.BoxGeometry(1,1,1), jar = new T.CylinderGeometry(.2,.32,.7,8), rock = new T.IcosahedronGeometry(1,0), mats = {};
-const mat = c => mats[c] || (mats[c] = new T.MeshLambertMaterial({color:c}));
-function mesh(geo,c,s,p,parent = scene){
-  const m = new T.Mesh(geo, mat(c)); m.scale.set(...s); m.position.set(...p);
-  m.castShadow = m.receiveShadow = true; parent.add(m); return m;
-}
-const box = (c,s,p,parent) => mesh(cube,c,s,p,parent);
-const group = (x,y,z,parent = scene) => { const g = new T.Group(); g.position.set(x,y,z); parent.add(g); return g; };
-
-const kit = (() => {
+scene.background = new T.Color(0x9cc6e8); scene.fog = new T.Fog(0x9cc6e8, 30, 90);
+scene.add(new T.HemisphereLight(0xb9aecb, 0x4a3a30, .8));
+const sun = new T.DirectionalLight(0xffb37a, .55); sun.position.set(-8,6,6); scene.add(sun);
 const cube = new T.BoxGeometry(1,1,1), ball = new T.IcosahedronGeometry(1,0), mats = {};
 const mat = c => mats[c] || (mats[c] = new T.MeshLambertMaterial({color:c}));
 function mesh(geo, c, s, p, parent = scene, m){
@@ -97,56 +67,16 @@ function lumio(x,z){
   const n = {g, head, arms, feet, eyes, idle:6, seed:0, look:null, talk:false, to:null};
   actors.push(n); return n;
 }
-return {person, lumio};
-})();
-const turn = (a,b,k) => a + Math.atan2(Math.sin(b-a),Math.cos(b-a))*k;
 
-/* Ground and paving */
-const land = new T.PlaneGeometry(70,90,70,90); land.rotateX(-Math.PI/2); land.translate(0,0,-10);
-const v = land.attributes.position;
-for (let i = 0; i < v.count; i++) v.setY(i, H(v.getX(i), v.getZ(i)));
-land.computeVertexNormals();
-const ground = new T.Mesh(land, mat(0xbd9a6c)); ground.receiveShadow = true; scene.add(ground);
-const stones = new T.InstancedMesh(cube, mat(0xcdb795), 1100), o = new T.Object3D();
-for (let i = 0; i < 1100; i++) {
-  let x = (R(i)-.5)*7, z = 23 - R(i+.5)*60;
-  if (i > 700) { x = (R(i+1)-.5)*34; z = -7 + (R(i+2)-.5)*6; }
-  o.position.set(x, H(x,z), z); o.rotation.y = R(i+3)*.6; o.scale.set(.4+R(i+4)*.5, .07, .35+R(i+5)*.4); o.updateMatrix(); stones.setMatrixAt(i, o.matrix);
-}
-stones.receiveShadow = true; scene.add(stones);
-for (let i = 0; i < 90; i++) { const x = (R(i+20)-.5)*46, z = 22 - R(i+40)*55; if (Math.abs(x) > 4) mesh(i%2 ? rock : jar, i%2 ? 0x9c8b72 : 0x8f8a4a, i%2 ? [.2,.14,.25] : [.4,.3,.4], [x,H(x,z)+.08,z]); }
-
-/* Buildings. Every wall is also a collider */
-const walls = [];
-function solid(c,x,z,w,d,h){ const y = H(x,z); box(c,[w,h+1,d],[x,y+h/2-.5,z]); walls.push([x-w/2,x+w/2,z-d/2,z+d/2]); return y; }
-[[-9,19,8,6,4],[-19,19,8,7,5],[-21,7,5,8,3.5],[-18,-3,9,4,3.8],[-9,-15,7,7,4.5],[-18,-16,7,9,3],[-9,-26,9,7,5.5],[-20,-28,7,10,4],
- [8,17,7,8,4.5],[17,15,8,10,3.2],[10,6,9,6,5],[20,3,6,8,4],[21,-9,5,10,5],[9,-21,9,8,3.6],[19,-25,8,9,5],[9,-31,8,5,4]].forEach(([x,z,w,d,h],i) => {
-  const c = [0xe4d3b0,0xd8c39c,0xcfc0a4][i%3], y = solid(c,x,z,w,d,h), side = x < 0 ? 1 : -1, face = x + side*(w/2+.03);
-  box(0xc4ae88,[w+.3,.35,d+.3],[x,y+h,z]);
-  box(0x6b4828,[.08,1.9,1],[face,y+.95,z + (R(i)-.5)*(d-2)]);
-  for (let k = -1; k <= 1; k += 2) box(0x3d3026,[.08,.5,.45],[face,y+h*.72,z+k*d*.27]);
-  for (let k = 0; k < 9; k++) box(0xb9a582,[.07,.3,.7],[face,y+.4+R(i*9+k)*(h-.8),z+(R(i*7+k)-.5)*(d-1)]);
-  if (i%3 === 0) for (let k = 0; k < 6; k++) solid(0xbfa985, x+side*(w/2+.45), z-d/2+.4+k*.5, .9, .5, (k+1)*.35);
-});
-// Courtyard with an open doorway
-[[-10,13,10,.5],[-10,2,10,.5],[-5,3.9,.5,3.8],[-5,11.1,.5,3.8],[-15,7.5,.5,11]].forEach(w => solid(0xd2bd94,...w,2));
-[[-13,4],[-13.8,4.8],[-12,11]].forEach(([x,z]) => { mesh(jar,0xa8613a,[1.4,1.4,1.4],[x,H(x,z)+.5,z]); walls.push([x-.5,x+.5,z-.5,z+.5]); });
-// City wall and gate
-[-14.5,14.5].forEach(x => solid(0xb5a488,x,-37,23,2,6));
-box(0xa8977c,[6.4,1.4,2.1],[0,H(0,-37)+5,-37]);
-for (let x = -25; x <= 25; x += 2.2) box(0xb5a488,[1.1,.9,2],[x,H(x,-37)+6.3,-37]);
-// Market
-const cloths = [];
-[[7,-2,0xa8483a],[13,-3,0x3f6a7a],[7,-12,0xc9973f],[13,-12,0x6a7a3f]].forEach(([x,z,c],i) => {
-  const y = solid(0x8a6338,x,z,2.6,1.2,.9);
-  [-1.2,1.2].forEach(a => box(0x6b4828,[.12,2.4,.12],[x+a,y+1.2,z-.5]));
-  cloths.push(box(c,[2.9,.08,1.8],[x,y+2.4,z]));
-  for (let k = 0; k < 6; k++) mesh(i%2 ? jar : rock, i%2 ? 0xa8613a : [0xb0522c,0x7d8a2e,0x6d3b55][k%3], i%2 ? [.6,.6,.6] : [.17,.17,.17], [x-1+k*.4,y+(i%2 ? 1.12 : 1.05),z]);
-});
-
-/* People and donkeys */
-const people = [];
-const dress = (() => { const group = (p,parent) => { const g = new T.Group(); g.position.set(...p); parent.add(g); return g; };
+const H = () => 0, TX = 999, TZ = 999, circles = [[0,0,1],[-7,-9,3]];
+// The shore of the Sea of Galilee (John 21)
+box(0xd6bd8a,[60,1,30],[0,-.5,7]); box(0x3f7fa6,[90,1,40],[0,-.6,-28]);
+for (let i = 0; i < 8; i++) blob(i%2 ? 0x7f9a58 : 0x93a866,[12,4+i%3*2,8],[i*14-50,0,-52]);
+for (let i = 0; i < 70; i++) blob(i%3 ? 0x8f8474 : 0x6f7d44,[.15+i%4*.09,.14,.2],[Math.sin(i*7.1)*16,.05,Math.cos(i*2.7)*9+6]);
+box(0x6b4526,[2,.5,4.5],[-7,.15,-9]); [-1,1].forEach(a => box(0x7a5230,[.2,.7,4.5],[-7+a,.6,-9])); box(0x5a3a22,[.15,3.4,.15],[-7,2,-9]);
+for (let i = 0; i < 6; i++) { const a = i*1.05; box(0x4a3020,[.7,.14,.14],[Math.cos(a)*.3,.1,Math.sin(a)*.3]).rotation.y = -a; }
+const fire = mesh(new T.ConeGeometry(.3,.7,6),0xff8a22,[1,1,1],[0,.45,0]); fire.material = new T.MeshBasicMaterial({color:0xff9a2a});
+[-.5,.5].forEach(x => blob(0x8a9aa6,[.3,.08,.1],[x,.3,.4])); blob(0xc89a55,[.25,.14,.2],[0,.15,.9]);
 function tag(n,name,y = 3.05){
   const c = document.createElement("canvas"); c.width = 512; c.height = 80; const k = c.getContext("2d");
   k.font = "bold 40px sans-serif"; k.textAlign = "center"; k.lineWidth = 8; k.strokeStyle = "#000"; k.strokeText(name,256,54); k.fillStyle = "#fff"; k.fillText(name,256,54);
@@ -162,123 +92,143 @@ function human(n){
   [-.13,.13].forEach(x => box(0x24140a,[.17,.045,.03],[x,.14,.29],n.head));
   n.phase = 0; n.v = 0; return n;
 }
-return {tag,human}; })();
-function person(x,z,robe,opt = {}){
-  const i = people.length, n = kit.person(x,z,robe, opt.jesus ? 0x9e1f22 : i%2 ? 0xd8c090 : 0, opt.jesus ? 0x4a2a16 : 0x2a1a10, {long:opt.jesus || i%3 === 0, beard:!!opt.beard});
-  n.g.position.y = H(x,z);
-  Object.assign(n,{path:opt.path,i:0,speed:opt.speed || 1,say:opt.say,pause:0,seed:i*1.7});
-  dress.human(n); if (opt.say) dress.tag(n,opt.say.split(":")[0]);
-  people.push(n); return n;
-}
-const merchant = (x,z,c,say) => person(x,z,c,{cloth:0xd8cbb0,beard:true,say});
-merchant(7,-3.3,0x8d5a3b,"Merchant: Figs and olives! Picked this week."); merchant(13,-4.3,0x4f6f7a,"Potter: Careful with that jar. I made it myself.");
-merchant(7,-13.3,0x7d5f8c,"Weaver: Good wool, friend. Feel it."); merchant(13,-13.3,0x6e7b46,"Seller: The city is full for Passover.");
-[[[-2,14],[-2,-8],[10,-7]],[[2,-30],[2,10]],[[15,-7],[-12,-8]],[[-10,8],[-2,7.5],[-10,8]],[[10,-1],[10,-9],[5,-7]],[[-2,-20],[-2,20]]].forEach((path,i) =>
-  person(...path[0],[0x9a6a4a,0x5f7f6a,0xa5543f,0xb98a4a,0x6a5a8a,0x7a7a6a][i],{path,speed:.8+i*.1,beard:i%2,cloth:i%2 ? 0 : 0xcabfa4,say:["Woman: Something is happening on the main street.","Man: The soldiers are everywhere today."][i%2]}));
-[[[-3,-33],[3,-33]],[[5,-5],[5,-10]]].forEach(path => { const s = person(...path[0],0x8e2a22,{path,speed:.7,cloth:0xb08a3c,say:"Soldier: Move along."}); box(0xb08a3c,[.76,.4,.46],[0,.42,0],s.up); box(0x6b4828,[.06,2.6,.06],[0,-.1,.2],s.arms[1]); });
-const donkey = group(12,0,-7), dlegs = [[-.2,.5],[.2,.5],[-.2,-.5],[.2,-.5]].map(([x,z]) => { const l = group(x,.75,z,donkey); box(0x5e544e,[.15,.75,.15],[0,-.37,0],l); return l; });
-box(0x8a7f78,[.6,.6,1.4],[0,1,0],donkey); const dhead = group(0,1.2,.7,donkey);
-box(0x8a7f78,[.35,.4,.65],[0,.25,.2],dhead); [-.12,.12].forEach(x => box(0x8a7f78,[.08,.35,.08],[x,.6,0],dhead)); box(0xb99a66,[.85,.45,.5],[0,1.4,-.2],donkey);
-const bot = kit.lumio(1.3,17), lumio = bot.g; let heading = Math.PI;
-
-/* Controls */
-const pos = {x:0,z:20}; let yaw = 0, pitch = 0, mx = 0, my = 0, vx = 0, vz = 0, sid = null, lid = null, lx, ly, step = 0, ac, gain;
-const stick = $("stick"), knob = $("knob"), view = renderer.domElement;
+function make(x,z,robe,veil,long){ const n = human(person(x,z,robe,0,0x2a1a10,{long, beard:!veil})); if (veil) { box(veil,[.76,.14,.72],[0,.42,-.03],n.head); box(veil,[.76,.8,.14],[0,0,-.38],n.head); } n.g.position.y = H(x,z); n.g.rotation.y = Math.atan2(-x,-z); return n; }
+const lumio_ = lumio(3,9); lumio_.still = true; lumio_.spot = [3.4,3,0,0]; lumio_.phase = 0; tag(lumio_,"Lumio",2.75);
+const peter = tag(make(-3,-5,0x5a6a5a),"Peter"); say.peter = peter;
+const men = [["John",-4.5,-4,0x9a7a50],["Thomas",-5.5,-6,0x8a5a3a],["James",-3.5,-6.5,0x7a4a2a]].map(([t,x,z,c]) => tag(make(x,z,c,0,t === "John"),t));
+const jesus = tag(make(1.6,-.6,0xfdfaf0,0,true),"Jesus"); say.jesus = jesus;
+/* Player, sound, speech bubbles */
+const pos = {x:0,z:7}; let yaw = 0, pitch = -.06, mx = 0, my = 0, sid = null, lid = null, lx, ly, free = false, face = null, speaker = null, step = 0, ac;
+const stick = $("stick"), knob = $("knob"), view = renderer.domElement, bub = $("bub");
 function sound(){
   const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC || cfg.muted) return;
-  if (ac) return ac.resume();
-  ac = new AC(); gain = ac.createGain(); gain.gain.value = cfg.master/100; gain.connect(ac.destination);
-  [[500,.5],[1100,.06]].forEach(([f,vol]) => {
-    const buf = ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0, l = 0; i < d.length; i++) { l = (l+.02*(Math.random()*2-1))/1.02; d[i] = l*3; }
-    const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain();
-    s.buffer = buf; s.loop = true; b.type = "bandpass"; b.frequency.value = f; g.gain.value = vol; s.connect(b).connect(g).connect(gain); s.start();
-  });
+  if (!AC || cfg.muted) return; if (ac) return ac.resume();
+  ac = new AC(); const buf = ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0, l = 0; i < d.length; i++) { l = (l+.02*(Math.random()*2-1))/1.02; d[i] = l*3; }
+  const s = ac.createBufferSource(), g = ac.createGain(); const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 350; s.buffer = buf; s.loop = true; g.gain.value = cfg.master/900; s.connect(f).connect(g).connect(ac.destination); s.start();
 }
-function thud(){
-  if (!ac) return;
-  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
-  o.frequency.value = 75; g.gain.setValueAtTime(.2*cfg.sfx/100,t); g.gain.exponentialRampToValueAtTime(.001,t+.09); o.connect(g).connect(gain); o.start(); o.stop(t+.1);
-}
-function drag(e){
-  const r = stick.getBoundingClientRect(); let x = e.clientX-r.left-60, y = e.clientY-r.top-60;
-  const s = Math.min(1,45/(Math.hypot(x,y)||1)); x *= s; y *= s; mx = x/45; my = y/45; knob.style.transform = `translate(${x}px,${y}px)`;
-}
+function thud(){ if (!ac) return; const s = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; s.frequency.value = 70; g.gain.setValueAtTime(.15,t); g.gain.exponentialRampToValueAtTime(.001,t+.09); s.connect(g).connect(ac.destination); s.start(); s.stop(t+.1); }
+function drag(e){ const r = stick.getBoundingClientRect(); let x = e.clientX-r.left-60, y = e.clientY-r.top-60; const s = Math.min(1,45/(Math.hypot(x,y)||1)); x *= s; y *= s; mx = x/45; my = y/45; knob.style.transform = `translate(${x}px,${y}px)`; }
+const stop = () => { sid = null; mx = my = 0; knob.style.transform = ""; };
 stick.onpointerdown = e => { sound(); sid = e.pointerId; stick.setPointerCapture(sid); drag(e); };
 stick.onpointermove = e => { if (e.pointerId === sid) drag(e); };
-stick.onpointerup = stick.onpointercancel = () => { sid = null; mx = my = 0; knob.style.transform = ""; };
-stick.onclick = view.onclick = sound;
+stick.onpointerup = stick.onpointercancel = stop;
 view.onpointerdown = e => { lid = e.pointerId; lx = e.clientX; ly = e.clientY; view.setPointerCapture(lid); };
-view.onpointermove = e => { if (e.pointerId !== lid) return; yaw -= (e.clientX-lx)*.005; pitch = Math.max(-.6,Math.min(.6,pitch-(e.clientY-ly)*.004)); lx = e.clientX; ly = e.clientY; };
+view.onpointermove = e => { if (e.pointerId !== lid) return; face = null; yaw -= (e.clientX-lx)*.005; pitch = Math.max(-.5,Math.min(.6,pitch-(e.clientY-ly)*.004)); lx = e.clientX; ly = e.clientY; };
 view.onpointerup = view.onpointercancel = () => lid = null;
-const free = (x,z) => Math.abs(x) < 25 && z < 23 && z > -35.5 &&
-  !walls.some(([a,b,c,d]) => x > a-.4 && x < b+.4 && z > c-.4 && z < d+.4) &&
-  !people.some(n => { const d = Math.hypot(x-n.g.position.x, z-n.g.position.z); return d < .7 && d < Math.hypot(pos.x-n.g.position.x, pos.z-n.g.position.z); });
+const wait = s => new Promise(r => setTimeout(r,s*1000));
+function say(who,text){
+  const n = {LUMIO:lumio_, PETER:say.peter, ANGEL:say.angel, JESUS:say.jesus}[who];
+  speaker = n || null; if (n) face = n.g;
+  bub.textContent = text; bub.className = who === "NOAH" ? "me" : ""; bub.hidden = false;
+  return new Promise(r => bub.onclick = () => { sound(); bub.hidden = true; speaker = null; r(); });
+}
+function verse(ref,html){ speaker = null; bub.className = "verse"; bub.innerHTML = html+"<small>"+ref+" (simple words)</small>"; bub.hidden = false; return new Promise(r => bub.onclick = () => { bub.hidden = true; r(); }); }
+const N = t => say("NOAH",t), L = t => say("LUMIO",t), J = t => say("JESUS",t), M = t => say("MARY",t);
+const walk = (n,x,z,speed = 1.4) => new Promise(done => n.to = {x,z,speed,done});
+const control = on => { free = on; stick.hidden = !on; if (on) face = null; else stop(); };
+const goal = t => { $("goal").textContent = t; $("goal").hidden = !t; };
+const near = (x,z,d) => new Promise(r => { const id = setInterval(() => { if (Math.hypot(pos.x-x,pos.z-z) < d) { clearInterval(id); r(); } },300); });
+const fade = async (v,text = "") => { if (text) $("fade").textContent = text; $("fade").style.opacity = v; await wait(1.8); if (!v) $("fade").textContent = ""; };
+const sky = c => { scene.background.setHex(c); scene.fog.color.setHex(c); };
 
-/* Events */
-let lines = ["NOAH: So he really is alive.", "LUMIO: Yes. His friends will soon share the news.", "NOAH: Can we walk for a while?", "LUMIO: Of course."], until = 0, quiet = true;
-const show = (t,now) => { $("talk").textContent = t; $("talk").hidden = false; until = now + 3500; };
+/* Story */
+const tween = (sec,fn) => new Promise(done => { let i = 0; const n = Math.ceil(sec*33), id = setInterval(() => { fn(Math.min(1,++i/n)); if (i >= n) { clearInterval(id); done(); } },30); });
+async function play(){
+  face = jesus.g; await wait(.5); await fade(0); control(true);
+  await verse("John 21:3-4","The friends fished all night and <mark>caught nothing</mark>. In the morning, Jesus stood on the shore.");
+  await J("Throw your net on the right side of the boat.");
+  await verse("John 21:6-7","The net was <mark>full of fish</mark>. John said, <mark>It is the Lord!</mark>");
+  face = peter.g; await walk(peter,-.8,-1.4,3);
+  men.forEach((n,i) => walk(n,[-1.8,-1.4,.2][i],[.4,1.7,-1.9][i],1.2));
+  face = jesus.g; await J("Come and have breakfast.");
+  await N("He... cooks breakfast?"); await L("Yes. He cares about hungry friends too.");
+  await verse("John 18:25-27","Before the cross, Peter said <mark>three times</mark> that he did not know Jesus.");
+  peter.faceTo = jesus.g; jesus.faceTo = peter.g;
+  for (const a of ["Yes, Lord. You know I love you.","Yes, Lord. You know that I love you.","Lord, you know everything. You know I love you."]) {
+    face = jesus.g; await J("Peter, do you love me?"); face = peter.g; peter.sad = true; await say("PETER",a);
+    face = jesus.g; await J("Take care of my sheep."); }
+  peter.sad = false; await verse("John 21:15-17","Jesus <mark>forgave Peter</mark> and gave him work to do again.");
+  await N("Three times... one for each time he failed.");
+  await fade(1,"Galilee, on a mountain"); await fade(0);
+  await J("Go and make disciples of all nations.");
+  await verse("Matthew 28:19-20","<mark>I am with you always</mark>, to the very end.");
+  await fade(1,"40 days later: the Mount of Olives"); water();
+  jesus.g.position.set(0,0,-4); jesus.faceTo = null; jesus.g.rotation.y = 0; [peter,...men].forEach((n,i) => { n.g.position.set(i*1.8-2.7,0,.5+i%2); n.faceTo = null; n.look = jesus.g; }); pos.x = 0; pos.z = 8; face = jesus.g; await fade(0);
+  await verse("Acts 1:4","<mark>Wait in Jerusalem</mark> for the gift my Father promised.");
+  await J("You will receive power when the Holy Spirit comes. You will tell people about me.");
+  jesus.still = true; jesus.tag.visible = true; jesus.arms.forEach((a,i) => a.rotation.z = i ? 1 : -1);
+  await tween(8,k => { jesus.g.position.y = k*k*14; pitch = .06+k*.5; });
+  const cloud = group([0,13.5,-4]); [[0,0,2.2],[1.8,-.3,1.5],[-1.8,-.2,1.6]].forEach(([x,y,r]) => blob(0xffffff,[r,r*.6,r],[x,y,0],cloud));
+  jesus.g.visible = false;
+  await verse("Acts 1:9","He was <mark>taken up</mark>, and a <mark>cloud</mark> hid him.");
+  const angels = [-1.5,1.5].map(x => tag(make(x,-3.5,0xffffff),"Man in white")); say.angel = angels[0]; angels.forEach(a => a.g.rotation.y = 0); pitch = .05; face = angels[0].g;
+  await say("ANGEL","Why are you looking up? Jesus will come back the same way.");
+  await N("Is he gone?"); await L("Not gone. He promised to be with them always.");
+  await fade(1,"Ten days later: Pentecost"); location.href = "story6.html";
+}
+function water(){ const hill = blob(0x8a9a5a,[30,3,22],[0,-3,-6]); scene.children.filter(o => o.position && o.position.z < -8).forEach(o => o.visible = false); hill.visible = true; box(0xc2ad80,[60,1,45],[0,-.55,-15]); [[-9,-8],[9,-10],[-12,2],[11,1],[-7,-16],[8,-18]].forEach(([x,z]) => { box(0x6b5540,[.5,3,.45],[x,1.5,z]); for (let i = 0; i < 9; i++) blob(0x707c50,[1,.6,1],[x+Math.sin(i*2.3)*1.3,3.3+i%3*.5,z+Math.cos(i*1.7)*1.3]); }); fire.visible = false; }
 function resize(){ camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); }
 addEventListener("resize",resize); resize();
+const turn = (a,b,k) => a + Math.atan2(Math.sin(b-a),Math.cos(b-a))*k, head = new T.Vector3();
 let prev = 0, frame;
 function loop(now){
   frame = requestAnimationFrame(loop);
   const dt = Math.min((now-prev)/1000,.05), t = now/1000; prev = now;
-  const s = Math.sin(yaw), c = Math.cos(yaw), k = Math.min(1,dt*8);
-  vx += ((mx*c+my*s)*3.6 - vx)*k; vz += ((my*c-mx*s)*3.6 - vz)*k;
-  if (free(pos.x+vx*dt,pos.z)) pos.x += vx*dt;
-  if (free(pos.x,pos.z+vz*dt)) pos.z += vz*dt;
-  const sp = Math.hypot(vx,vz), before = Math.sin(step); step += sp*dt*2.4;
-  if (before*Math.sin(step) < 0) thud();
-  camera.position.set(pos.x, H(pos.x,pos.z)+2.1+(sp > .3 ? Math.abs(Math.sin(step))*.05 : 0), pos.z); camera.rotation.set(pitch,yaw,0);
-
-  people.forEach(n => {
-    const p = n.g.position, near = Math.hypot(pos.x-p.x,pos.z-p.z); let swing = 0, look = 0;
-    if (n.path && n.pause < t && (near > 1.4 || p.z < pos.z - 1.4)) {
-      const [x,z] = n.path[(n.i+1)%n.path.length], dx = x-p.x, dz = z-p.z, d = Math.hypot(dx,dz);
-      if (d < .1) { n.i = (n.i+1)%n.path.length; n.pause = t+1+R(n.seed+t)*3; }
-      else { const m = Math.min(d,n.speed*dt), qx = p.x+dx/d*m, qz = p.z+dz/d*m, q = Math.hypot(pos.x-qx,pos.z-qz); n.g.rotation.y = turn(n.g.rotation.y, Math.atan2(dx,dz), Math.min(1,dt*6)); if (q > 1.4 || q > near) { p.x = qx; p.z = qz; swing = Math.sin(t*n.speed*6+n.seed)*.45; } }
-    } else if (near < 3.5) n.g.rotation.y = Math.atan2(pos.x-p.x,pos.z-p.z);
-    else look = Math.sin(t*.5+n.seed)*.6;
-    p.y = H(p.x,p.z) + (swing ? Math.abs(Math.cos(t*n.speed*6+n.seed))*.05 : 0);
-    n.eyes.forEach(e => e.scale.y = (t+n.seed)%3.7 < .13 ? .02 : .11);
-    const q = t*n.speed*6+n.seed, amp = swing ? 1 : 0;
-    n.legs.forEach((l,j) => { l.hip.rotation.x = Math.sin(q+j*Math.PI)*.55*amp; l.knee.rotation.x = Math.max(0,-Math.cos(q+j*Math.PI))*.9*amp; });
-    n.elbows.forEach(e => e.rotation.x = -.25); n.arms[0].rotation.x = -swing*.7;
-    n.arms[1].rotation.x = n.say && near < 3 ? -.6+Math.sin(t*3)*.25 : swing*.7;
-    n.head.rotation.y += (look-n.head.rotation.y)*.05;
-    if (n.say && near < 2.2 && until < now && !lines.length && (n.next || 0) < now) { show(n.say,now); n.next = now+15000; }
-  });
-  if (until < now) { if (lines.length) show(lines.shift(),now); else $("talk").hidden = true; }
-  
-  // Lumio leads: ahead and to one side, facing the way he walks
-  if (sp > .6) heading = turn(heading, Math.atan2(vx,vz), Math.min(1,dt*3));
-  const fx = Math.sin(heading), fz = Math.cos(heading), l = lumio.position;
-  const spot = [[3.2,1.2],[3.2,-1.2],[2,.9],[2,-.9],[1,1.3],[1,-1.3]].map(([f,r]) => [pos.x+fx*f-fz*r, pos.z+fz*f+fx*r]).find(([x,z]) => free(x,z));
-  let go = 0;
-  if (spot) {
-    const ax = spot[0]-l.x, az = spot[1]-l.z, d = Math.hypot(ax,az);
-    if (d > .25) {
-      const m = Math.min(d, Math.min(5,d*2.5)*dt);
-      if (free(l.x+ax/d*m, l.z)) l.x += ax/d*m;
-      if (free(l.x, l.z+az/d*m)) l.z += az/d*m;
-      go = Math.sin(t*9)*.45; lumio.rotation.y = turn(lumio.rotation.y, Math.atan2(ax,az), Math.min(1,dt*7));
-    } else lumio.rotation.y = turn(lumio.rotation.y, heading, Math.min(1,dt*3));
+  if (free) {
+    const s = Math.sin(yaw), c = Math.cos(yaw), ok = (x,z) => Math.abs(x) < 14 && z > -7 && z < 16 && !(Math.abs(x-TX) < 7.3 && z > TZ-6.5 && z < TZ+2.6) && !actors.some(n => !n.still && n.g.visible && Math.hypot(x-n.g.position.x,z-n.g.position.z) < 1.2 && Math.hypot(x-n.g.position.x,z-n.g.position.z) < Math.hypot(pos.x-n.g.position.x,pos.z-n.g.position.z)) && !(Math.hypot(x-lumio_.g.position.x,z-lumio_.g.position.z) < 1.2 && Math.hypot(x-lumio_.g.position.x,z-lumio_.g.position.z) < Math.hypot(pos.x-lumio_.g.position.x,pos.z-lumio_.g.position.z)) && !circles.some(([a,b,r]) => Math.hypot(x-a,z-b) < r+.3 && Math.hypot(x-a,z-b) < Math.hypot(pos.x-a,pos.z-b));
+    const vx = (mx*c+my*s)*3.6*dt, vz = (my*c-mx*s)*3.6*dt, before = Math.sin(step);
+    if (ok(pos.x+vx,pos.z)) pos.x += vx; if (ok(pos.x,pos.z+vz)) pos.z += vz;
+    step += Math.hypot(vx,vz)*2.4; if (before*Math.sin(step) < 0) thud();
   }
-  l.y = H(l.x,l.z) + Math.sin(t*2)*.02;
-  bot.feet[0].position.z = go*.4; bot.feet[1].position.z = -go*.4; bot.arms[0].rotation.x = go; bot.arms[1].rotation.x = -go;
-  bot.head.rotation.y = go ? 0 : Math.sin(t*.7)*.25;
-  // Donkey and cloth
-  const dx = 12 + Math.sin(t*.2)*5, going = Math.abs(Math.cos(t*.2)) > .4;
-  if (Math.hypot(pos.x-dx,pos.z+7) > 1.8) { donkey.position.set(dx,H(dx,-7),-7); donkey.rotation.y = Math.cos(t*.2) > 0 ? 1.57 : -1.57; dlegs.forEach((d,i) => d.rotation.x = going ? Math.sin(t*5+(i%3 ? 3.14 : 0))*.35 : 0); }
-  dhead.rotation.x = Math.sin(t*1.3)*.15;
-  cloths.forEach((m,i) => m.rotation.x = Math.sin(t*1.8+i)*.05);
+  if (face) yaw = turn(yaw, Math.atan2(pos.x-face.position.x,pos.z-face.position.z), dt*2);
+  camera.position.set(pos.x, H(pos.x,pos.z)+2.1+Math.abs(Math.sin(step))*.03, pos.z); camera.rotation.set(pitch,yaw,0);
+  actors.forEach((n,i) => {
+    if (n.still) return;
+    let swing = 0, want = 0, dx = 0, dz = 0, d = 0; const p = n.g.position, k = Math.min(1,dt*6);
+    if (n.to) {
+      dx = n.to.x-p.x; dz = n.to.z-p.z; d = Math.hypot(dx,dz);
+      if (d < .12 || (free && d < 1.5 && Math.hypot(pos.x-n.to.x,pos.z-n.to.z) < 1.5)) { const done = n.to.done; n.to = null; n.v = 0; done(); }
+      else { const a = Math.atan2(dx,dz); n.g.rotation.y = turn(n.g.rotation.y,a,k); want = Math.min(n.to.speed, d*1.8+.25)*Math.max(0,Math.cos(a-n.g.rotation.y)); }
+    } else { const f = n.faceTo || n.look; if (f) n.g.rotation.y = turn(n.g.rotation.y, Math.atan2(f.position.x-p.x,f.position.z-p.z), dt*3); }
+    n.v += (want-n.v)*Math.min(1,dt*4);
+    if (n.to && d) { const m = Math.min(d,n.v*dt); p.x += dx/d*m; p.z += dz/d*m; n.phase += m*3.4; }
+    const amp = Math.min(1,n.v/.8); swing = Math.sin(n.phase)*amp;
+    // keep space around the player and each other
+    const push = (o,r) => { const ox = p.x-o.x, oz = p.z-o.z, q = Math.hypot(ox,oz); if (q < r && q > .01) { p.x += ox/q*(r-q); p.z += oz/q*(r-q); } };
+    if (free) push(pos,1.4);
+    if (!n.carry) actors.forEach(m => { if (m !== n && !m.still && m.g.visible) push(m.g.position,.9); });
+    const breath = Math.sin(t*1.7+i)*.012;
+    p.y = H(p.x,p.z) + Math.abs(Math.cos(n.phase))*.06*amp;
+    n.legs.forEach((leg,j) => { const q = n.phase+j*Math.PI; leg.hip.rotation.x = Math.sin(q)*.55*amp; leg.knee.rotation.x = Math.max(0,-Math.cos(q))*.9*amp; });
+    n.arms.forEach((a,j) => { a.rotation.x += ((n.reach ? -2.5 : n.push ? -1.45 : n.carry ? -.45 : n.sad && !amp ? -.5 : (j ? 1 : -1)*swing*.5) - a.rotation.x)*k; n.elbows[j].rotation.x += ((n.reach ? -.2 : n.push ? -.1 : n.carry ? -1.1 : n.sad && !amp ? -1.6 : -.15-amp*.25) - n.elbows[j].rotation.x)*k; });
+    n.up.rotation.x += ((n.stoop ? .75 : n.push ? .45 : n.sad && !amp ? .2+Math.sin(t*4+i)*.02 : amp*.07+breath) - n.up.rotation.x)*k;
+    n.up.rotation.y = swing*.08; n.up.rotation.z = amp ? 0 : Math.sin(t*.5+i*2)*.025;
+    n.head.rotation.x += ((n.sad ? .35 : 0) - n.head.rotation.x)*k; n.head.rotation.y += ((amp > .1 || n.look ? 0 : Math.sin(t*.35+i*2)*.35) - n.head.rotation.y)*k*.4;
+    n.eyes.forEach(e => e.scale.y = (t+i*1.3)%3.8 < .12 ? .02 : .11);
+    if (n.tag) n.tag.visible = Math.hypot(pos.x-p.x,pos.z-p.z) < 16;
+  });
+  const l = lumio_.g.position, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  // Lumio walks to his own spot, then stands and looks at what matters there
+  const goTo = lumio_.spot, gx = goTo[0]-l.x, gz = goTo[1]-l.z, gd = Math.hypot(gx,gz);
+  let go = 0;
+  if (gd > .1) {
+    const a = Math.atan2(gx,gz), m = Math.min(gd,1.5*dt, gd*dt*2+.01);
+    lumio_.g.rotation.y = turn(lumio_.g.rotation.y,a,dt*6); l.x += gx/gd*m; l.z += gz/gd*m; lumio_.phase += m*6; go = Math.sin(lumio_.phase);
+  } else lumio_.g.rotation.y = turn(lumio_.g.rotation.y, Math.atan2(goTo[2]-l.x,goTo[3]-l.z), dt*3);
+  lumio_.feet.forEach((f,j) => { const q = j ? -go : go; f.position.z = q*.22; f.position.y = go ? Math.max(0,Math.cos(lumio_.phase+j*Math.PI))*.1 : 0; });
+  lumio_.arms.forEach((a,j) => a.rotation.x = (j ? 1 : -1)*go*.35);
+  lumio_.head.rotation.x += ((go ? 0 : -.2)-lumio_.head.rotation.x)*dt*3;
+  l.y = H(l.x,l.z);
   renderer.render(scene,camera);
+  if (!bub.hidden) {
+    let x = innerWidth/2, y = bub.className === "verse" ? 80+bub.offsetHeight : innerHeight*.6;
+    if (speaker) { head.copy(speaker.g.position); head.y += 3; head.project(camera); if (head.z < 1) { x = (head.x+1)*innerWidth/2; y = (1-head.y)*innerHeight/2; } }
+    bub.style.left = Math.max(8,Math.min(innerWidth-238,x-115))+"px"; bub.style.top = Math.max(60,Math.min(innerHeight-290,y-bub.offsetHeight))+"px";
+  }
 }
 frame = requestAnimationFrame(loop);
 document.addEventListener("visibilitychange",() => { cancelAnimationFrame(frame); if (ac) document.hidden ? ac.suspend() : ac.resume(); if (!document.hidden) { prev = performance.now(); frame = requestAnimationFrame(loop); } });
 ["contextmenu","gesturestart","dblclick"].forEach(n => document.addEventListener(n,e => e.preventDefault()));
-</script>
-</body>
-</html>
+play();
+</script></body></html>
