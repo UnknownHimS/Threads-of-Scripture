@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>The Living Word: Jerusalem</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;touch-action:none;font-family:Georgia,serif;color:#fff3d6}
+body{background:linear-gradient(#7fb0dc,#e8d8b8 55%)}
+canvas{position:fixed;inset:0}
+.box{position:fixed;left:14px;right:14px;background:rgba(48,32,18,.86);border:1.5px solid #d9b36a;border-radius:16px;padding:12px;line-height:1.45}
+#goal{top:calc(10px + env(safe-area-inset-top));text-align:center;font-size:14px}
+#talk{bottom:calc(170px + env(safe-area-inset-bottom));z-index:3}
+#act{position:fixed;right:20px;bottom:calc(60px + env(safe-area-inset-bottom));width:110px;padding:14px;border:0;border-radius:14px;background:#f0c566;font:bold 17px Georgia,serif}[hidden]{display:none!important}
+#stick{position:fixed;left:24px;bottom:calc(28px + env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:#fff3;border:2px solid #fff9}
+#knob{position:absolute;left:35px;top:35px;width:46px;height:46px;border-radius:50%;background:#fffb}
+</style>
+</head>
+<body>
+<div id="goal" class="box">Jerusalem. Walk around and explore.</div>
+<div id="talk" class="box" hidden></div><button id="act" hidden>Talk</button>
+<div id="stick"><div id="knob"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id), T = THREE;
+let cfg = {master:70, sfx:80, quality:"medium", muted:false};
+try { Object.assign(cfg, JSON.parse(localStorage.getItem("tlw_settings"))); localStorage.setItem("tlw_chapter","story6.html"); } catch(e) {}
+const low = cfg.quality === "low", R = n => { const v = Math.sin(n*91.7)*43758.5; return v - Math.floor(v); };
+const H = (x,z) => Math.max(0,-z)*.045 + .25*Math.sin(x*.21)*Math.cos(z*.17);
+
+const renderer = new T.WebGLRenderer({alpha:true, antialias:!low});
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, low ? 1 : 1.5));
+renderer.shadowMap.enabled = !low;
+document.body.prepend(renderer.domElement);
+const scene = new T.Scene(), camera = new T.PerspectiveCamera(65,1,.1,150);
+camera.rotation.order = "YXZ";
+scene.fog = new T.Fog(0xe8d8b8, 30, 90);
+scene.add(new T.HemisphereLight(0xfff2da, 0x8a6a4a, .7));
+const sun = new T.DirectionalLight(0xffdca0, .75); sun.position.set(18,30,12); sun.castShadow = true;
+Object.assign(sun.shadow.camera, {left:-40,right:40,top:45,bottom:-45}); sun.shadow.mapSize.set(1024,1024); scene.add(sun);
+
+const cube = new T.BoxGeometry(1,1,1), jar = new T.CylinderGeometry(.2,.32,.7,8), rock = new T.IcosahedronGeometry(1,0), mats = {};
+const mat = c => mats[c] || (mats[c] = new T.MeshLambertMaterial({color:c}));
+function mesh(geo,c,s,p,parent = scene){
+  const m = new T.Mesh(geo, mat(c)); m.scale.set(...s); m.position.set(...p);
+  m.castShadow = m.receiveShadow = true; parent.add(m); return m;
+}
+const box = (c,s,p,parent) => mesh(cube,c,s,p,parent);
+const group = (x,y,z,parent = scene) => { const g = new T.Group(); g.position.set(x,y,z); parent.add(g); return g; };
+
+const kit = (() => {
+const cube = new T.BoxGeometry(1,1,1), ball = new T.IcosahedronGeometry(1,0), mats = {};
+const mat = c => mats[c] || (mats[c] = new T.MeshLambertMaterial({color:c}));
+function mesh(geo, c, s, p, parent = scene, m){
+  const b = new T.Mesh(geo, m || mat(c)); b.scale.set(...s); b.position.set(...p);
+  b.castShadow = b.receiveShadow = true; parent.add(b); return b;
+}
+const box = (c,s,p,parent,m) => mesh(cube,c,s,p,parent,m);
+const blob = (c,s,p,parent) => mesh(ball,c,s,p,parent);
+const group = (p, parent = scene) => { const g = new T.Group(); g.position.set(...p); parent.add(g); return g; };
+
+const actors = [];
+function person(x,z,robe,sash,hair,o = {}){
+  const g = group([x,0,z]), skin = 0xd9a06c;
+  const feet = [-.2,.2].map(i => { const f = group([i,.1,0], g); box(0x5a3418, [.3,.12,.42], [0,0,.05], f); return f; });
+  mesh(new T.CylinderGeometry(.34,.5,1.35,8), robe, [1,1,.75], [0,.82,0], g);
+  box(robe, [.78,.55,.44], [0,1.6,0], g);
+  box(0x4a2a18, [.8,.12,.5], [0,1.28,0], g);
+  if (sash) { box(sash, [.24,1.05,.06], [0,1.55,.24], g).rotation.z = -.7; box(sash, [.3,1,.06], [-.22,.8,.36], g).rotation.z = -.12; }
+  const arms = [-.52,.52].map(i => { const a = group([i,1.82,0], g); box(robe, [.24,.6,.3], [0,-.28,0], a); box(skin, [.22,.28,.26], [0,-.72,0], a); return a; });
+  const head = group([0,2.18,0], g);
+  box(skin, [.6,.6,.56], [0,0,0], head);
+  const eyes = [-.13,.13].map(i => box(0x2a1608, [.09,.11,.02], [i,.04,.29], head));
+  box(hair, [.66,.18,.62], [0,.33,-.02], head);
+  for (let i = 0; i < 22; i++) { const a = 1.25 + i%8*.54; blob(hair, [.14,.17,.14], [Math.sin(a)*.34, .24 - Math.floor(i/8)*(o.long ? .23 : .1), Math.cos(a)*.3], head); }
+  if (o.beard !== false) { box(hair, [.5,.2,.12], [0,-.23,.27], head); box(hair, [.24,.06,.04], [0,-.1,.3], head); }
+  g.rotation.order = "YXZ";
+  const low = [...g.children].filter((c,i) => i < 3 || (sash && c.position.y === .8));
+  const up = group([0,1.28,0], g);
+  [...g.children].forEach(c => { if (c !== up && !low.includes(c)) { up.add(c); c.position.y -= 1.28; } });
+  const n = {g, head, arms, feet, eyes, up, low, bend:0, idle:o.idle ?? 6, seed:Math.random()*9, look:null, talk:false, to:null};
+  actors.push(n); return n;
+}
+function lumio(x,z){
+  const g = group([x,0,z]), W = 0xeef0f8, B = 0x3566d6, cyan = new T.MeshBasicMaterial({color:0x55d8ff});
+  const feet = [-.2,.2].map(i => { const f = group([i,0,0], g); box(B, [.34,.12,.46], [0,.06,.05], f); box(W, [.3,.3,.36], [0,.27,0], f); box(0x1c2450, [.16,.14,.16], [0,.48,0], f); box(W, [.24,.22,.28], [0,.62,0], f); return f; });
+  box(B, [.46,.18,.32], [0,.8,0], g); blob(W, [.42,.36,.3], [0,1.13,0], g); box(W, [.56,.46,.4], [0,1.13,0], g);
+  mesh(new T.CircleGeometry(.12,20), 0, [1,1,1], [0,1.15,.21], g, cyan);
+  const arms = [-.45,.45].map(i => { const a = group([i,1.3,0], g); blob(B, [.14,.14,.14], [0,0,0], a); box(W, [.2,.34,.22], [0,-.24,0], a); box(0x1c2450, [.2,.2,.22], [0,-.54,0], a); return a; });
+  const head = group([0,1.82,0], g);
+  box(W, [1,.74,.66], [0,0,0], head); box(W, [.88,.86,.56], [0,0,0], head);
+  box(0x0c1238, [.78,.52,.04], [0,0,.34], head);
+  const eyes = [-.18,.18].map(i => { const e = group([i,.02,.37], head); mesh(new T.TorusGeometry(.085,.025,6,12,Math.PI), 0, [1,1,1], [0,0,0], e, cyan); return e; });
+  mesh(new T.TorusGeometry(.07,.018,6,10,Math.PI), 0, [1,1,1], [0,-.13,.37], head, cyan).rotation.z = Math.PI;
+  [-.55,.55].forEach(i => { box(B, [.14,.4,.4], [i,0,0], head); box(W, [.07,.5,.08], [i,.45,0], head); mesh(new T.TorusGeometry(.14,.035,8,20), 0, [1,1,1], [i*1.16,0,0], head, cyan).rotation.y = Math.PI/2; });
+  const n = {g, head, arms, feet, eyes, idle:6, seed:0, look:null, talk:false, to:null};
+  actors.push(n); return n;
+}
+return {person, lumio};
+})();
+const turn = (a,b,k) => a + Math.atan2(Math.sin(b-a),Math.cos(b-a))*k;
+
+/* Ground and paving */
+const land = new T.PlaneGeometry(70,90,70,90); land.rotateX(-Math.PI/2); land.translate(0,0,-10);
+const v = land.attributes.position;
+for (let i = 0; i < v.count; i++) v.setY(i, H(v.getX(i), v.getZ(i)));
+land.computeVertexNormals();
+const ground = new T.Mesh(land, mat(0xbd9a6c)); ground.receiveShadow = true; scene.add(ground);
+const stones = new T.InstancedMesh(cube, mat(0xcdb795), 1100), o = new T.Object3D();
+for (let i = 0; i < 1100; i++) {
+  let x = (R(i)-.5)*7, z = 23 - R(i+.5)*60;
+  if (i > 700) { x = (R(i+1)-.5)*34; z = -7 + (R(i+2)-.5)*6; }
+  o.position.set(x, H(x,z), z); o.rotation.y = R(i+3)*.6; o.scale.set(.4+R(i+4)*.5, .07, .35+R(i+5)*.4); o.updateMatrix(); stones.setMatrixAt(i, o.matrix);
+}
+stones.receiveShadow = true; scene.add(stones);
+for (let i = 0; i < 90; i++) { const x = (R(i+20)-.5)*46, z = 22 - R(i+40)*55; if (Math.abs(x) > 4) mesh(i%2 ? rock : jar, i%2 ? 0x9c8b72 : 0x8f8a4a, i%2 ? [.2,.14,.25] : [.4,.3,.4], [x,H(x,z)+.08,z]); }
+
+/* Buildings. Every wall is also a collider */
+const walls = [];
+function solid(c,x,z,w,d,h){ const y = H(x,z); box(c,[w,h+1,d],[x,y+h/2-.5,z]); walls.push([x-w/2,x+w/2,z-d/2,z+d/2]); return y; }
+[[-9,19,8,6,4],[-19,19,8,7,5],[-21,7,5,8,3.5],[-18,-3,9,4,3.8],[-18,-16,7,9,3],[-20,-28,7,10,4],
+ [17,15,8,10,3.2],[10,6,9,6,5],[20,3,6,8,4],[21,-9,5,10,5],[9,-21,9,8,3.6],[19,-25,8,9,5],[9,-31,8,5,4]].forEach(([x,z,w,d,h],i) => {
+  const c = [0xe4d3b0,0xd8c39c,0xcfc0a4][i%3], y = solid(c,x,z,w,d,h), side = x < 0 ? 1 : -1, face = x + side*(w/2+.03);
+  box(0xc4ae88,[w+.3,.35,d+.3],[x,y+h,z]);
+  box(0x6b4828,[.08,1.9,1],[face,y+.95,z + (R(i)-.5)*(d-2)]);
+  for (let k = -1; k <= 1; k += 2) box(0x3d3026,[.08,.5,.45],[face,y+h*.72,z+k*d*.27]);
+  for (let k = 0; k < 9; k++) box(0xb9a582,[.07,.3,.7],[face,y+.4+R(i*9+k)*(h-.8),z+(R(i*7+k)-.5)*(d-1)]);
+  if (i%3 === 0) for (let k = 0; k < 6; k++) solid(0xbfa985, x+side*(w/2+.45), z-d/2+.4+k*.5, .9, .5, (k+1)*.35);
+});
+// Houses you can enter: the doorway faces the main street
+function room(x,z,w,d){
+  const s = x < 0 ? 1 : -1, y = H(x,z), c = 0xd8c39c, seg = d/2-1.2;
+  solid(c,x-s*w/2,z,.4,d,3.8); solid(c,x,z-d/2,w,.4,3.8); solid(c,x,z+d/2,w,.4,3.8);
+  [-1,1].forEach(k => solid(c,x+s*w/2,z+k*(1.2+seg/2),.4,seg,3.8));
+  box(c,[.4,1,2.4],[x+s*w/2,y+3.3,z]); box(0xb99c74,[w+.4,.3,d+.4],[x,y+3.95,z]).castShadow = false;
+  box(0x9a7a52,[w-.5,.1,d-.5],[x,y+.08,z]);
+  solid(0x6b4828,x-s*1.4,z-1.6,1.6,1,.8); [0,1,2].forEach(k => mesh(jar,0xa8613a,[1,1.2,1],[x-s*(w/2-.7),y+.5,z+1+k*.7]));
+  box(0x8a3a32,[1.8,.14,.9],[x-s*1,y+.2,z+1.8]);
+}
+room(-9,-15,7,7); room(-9,-26,9,7); room(8,17,7,8);
+// Courtyard with an open doorway
+[[-10,13,10,.5],[-10,2,10,.5],[-5,3.9,.5,3.8],[-5,11.1,.5,3.8],[-15,7.5,.5,11]].forEach(w => solid(0xd2bd94,...w,2));
+[[-13,4],[-13.8,4.8],[-12,11]].forEach(([x,z]) => { mesh(jar,0xa8613a,[1.4,1.4,1.4],[x,H(x,z)+.5,z]); walls.push([x-.5,x+.5,z-.5,z+.5]); });
+// City wall and gate
+[-14.5,14.5].forEach(x => solid(0xb5a488,x,-37,23,2,6));
+box(0xa8977c,[6.4,1.4,2.1],[0,H(0,-37)+5,-37]);
+for (let x = -25; x <= 25; x += 2.2) box(0xb5a488,[1.1,.9,2],[x,H(x,-37)+6.3,-37]);
+// Market
+const cloths = [];
+[[7,-2,0xa8483a],[13,-3,0x3f6a7a],[7,-12,0xc9973f],[13,-12,0x6a7a3f]].forEach(([x,z,c],i) => {
+  const y = solid(0x8a6338,x,z,2.6,1.2,.9);
+  [-1.2,1.2].forEach(a => box(0x6b4828,[.12,2.4,.12],[x+a,y+1.2,z-.5]));
+  cloths.push(box(c,[2.9,.08,1.8],[x,y+2.4,z]));
+  for (let k = 0; k < 6; k++) mesh(i%2 ? jar : rock, i%2 ? 0xa8613a : [0xb0522c,0x7d8a2e,0x6d3b55][k%3], i%2 ? [.6,.6,.6] : [.17,.17,.17], [x-1+k*.4,y+(i%2 ? 1.12 : 1.05),z]);
+});
+
+/* People and donkeys */
+const people = [];
+const dress = (() => { const group = (p,parent) => { const g = new T.Group(); g.position.set(...p); parent.add(g); return g; };
+function tag(n,name,y = 3.05){
+  const c = document.createElement("canvas"); c.width = 512; c.height = 80; const k = c.getContext("2d");
+  k.font = "bold 40px sans-serif"; k.textAlign = "center"; k.lineWidth = 8; k.strokeStyle = "#000"; k.strokeText(name,256,54); k.fillStyle = "#fff"; k.fillText(name,256,54);
+  const sp = new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c), depthTest:false, fog:false})); sp.scale.set(3,.47,1); sp.position.y = y; n.g.add(sp); n.tag = sp; return n;
+}
+function human(n){
+  const skin = 0xc98e5e, robe = n.up.children[0].material.color.getHex();
+  n.feet.forEach(f => f.visible = false);
+  const cyl = n.low.find(c => c.geometry && c.geometry.type === "CylinderGeometry"); if (cyl) { cyl.scale.y = .72; cyl.position.y = 1.05; }
+  n.legs = [-.18,.18].map(x => { const hip = group([x,1,0],n.g); box(robe,[.25,.5,.28],[0,-.23,0],hip); const knee = group([0,-.48,0],hip); box(skin,[.18,.46,.2],[0,-.22,0],knee); box(0x4a2a14,[.25,.1,.42],[0,-.47,.08],knee); return {hip,knee}; });
+  n.elbows = n.arms.map(a => { const e = group([0,-.5,0],a); a.children.filter(c => c !== e && c.position.y < -.6).forEach(c => { a.remove(c); e.add(c); c.position.y += .5; }); return e; });
+  box(0xb87c4e,[.09,.16,.09],[0,-.05,.31],n.head); box(0x5a2a20,[.18,.04,.02],[0,-.18,.29],n.head);
+  [-.13,.13].forEach(x => box(0x24140a,[.17,.045,.03],[x,.14,.29],n.head));
+  n.phase = 0; n.v = 0; return n;
+}
+return {tag,human}; })();
+function person(x,z,robe,opt = {}){
+  const i = people.length, n = kit.person(x,z,robe, opt.jesus ? 0x9e1f22 : i%2 ? 0xd8c090 : 0, opt.jesus ? 0x4a2a16 : 0x2a1a10, {long:opt.jesus || i%3 === 0, beard:!!opt.beard});
+  n.g.position.y = H(x,z);
+  Object.assign(n,{path:opt.path,i:0,speed:opt.speed || 1,say:opt.say,pause:0,seed:i*1.7});
+  dress.human(n); if (opt.say) dress.tag(n,opt.say.split(":")[0]);
+  people.push(n); return n;
+}
+const merchant = (x,z,c,say) => person(x,z,c,{cloth:0xd8cbb0,beard:true,say});
+merchant(7,-3.3,0x8d5a3b,"Merchant: What strange clothes! Where are you from?"); merchant(13,-4.3,0x4f6f7a,"Potter: I have never seen blue cloth cut like that.");
+merchant(7,-13.3,0x7d5f8c,"Weaver: Who made your coat? Let me feel it."); merchant(13,-13.3,0x6e7b46,"Seller: You look lost, young man. It is the feast of Pentecost!");
+(() => { const n = person(-10,-14,0x8a3f55,{say:"Mother: Oh! A visitor. Come in, but you dress very oddly."}), veil = 0xd9c9a8;
+  [[.78,.16,.74,0,.42,-.03],[.78,1,.16,0,-.08,-.37],[.12,.8,.6,-.37,0,-.04],[.12,.8,.6,.37,0,-.04]].forEach(([a,b,c,x,y,z]) => box(veil,[a,b,c],[x,y,z],n.head));
+  n.head.children.filter(c => Math.abs(c.scale.x-.17) < .01).forEach(c => c.scale.set(.12,.02,.03)); })(); merchant(8,18,0x5a7a6a,"Old man: In all my years I never saw shoes like yours.");
+[[[-2,14],[-2,-8],[10,-7]],[[2,-30],[2,10]],[[15,-7],[-12,-8]],[[-10,8],[-2,7.5],[-10,8]],[[10,-1],[10,-9],[5,-7]],[[-2,-20],[-2,20]]].forEach((path,i) =>
+  person(...path[0],[0x9a6a4a,0x5f7f6a,0xa5543f,0xb98a4a,0x6a5a8a,0x7a7a6a][i],{path,speed:.8+i*.1,beard:i%2,cloth:i%2 ? 0 : 0xcabfa4,say:["Woman: Something is happening on the main street.","Man: The soldiers are everywhere today."][i%2]}));
+[[[-3,-33],[3,-33]],[[5,-5],[5,-10]]].forEach(path => { const s = person(...path[0],0x8e2a22,{path,speed:.7,cloth:0xb08a3c,say:"Soldier: Move along."}); box(0xb08a3c,[.76,.4,.46],[0,.42,0],s.up); box(0x6b4828,[.06,2.6,.06],[0,-.1,.2],s.arms[1]); });
+const donkey = group(12,0,-7), dlegs = [[-.2,.5],[.2,.5],[-.2,-.5],[.2,-.5]].map(([x,z]) => { const l = group(x,.75,z,donkey); box(0x5e544e,[.15,.75,.15],[0,-.37,0],l); return l; });
+box(0x8a7f78,[.6,.6,1.4],[0,1,0],donkey); const dhead = group(0,1.2,.7,donkey);
+box(0x8a7f78,[.35,.4,.65],[0,.25,.2],dhead); [-.12,.12].forEach(x => box(0x8a7f78,[.08,.35,.08],[x,.6,0],dhead)); box(0xb99a66,[.85,.45,.5],[0,1.4,-.2],donkey);
+const bot = kit.lumio(1.3,17), lumio = bot.g; let heading = Math.PI;
+
+/* Controls */
+const pos = {x:0,z:20}; let yaw = 0, pitch = 0, mx = 0, my = 0, vx = 0, vz = 0, sid = null, lid = null, lx, ly, step = 0, ac, gain;
+const stick = $("stick"), knob = $("knob"), view = renderer.domElement;
+function sound(){
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC || cfg.muted) return;
+  if (ac) return ac.resume();
+  ac = new AC(); gain = ac.createGain(); gain.gain.value = cfg.master/100; gain.connect(ac.destination);
+  [[500,.5],[1100,.06]].forEach(([f,vol]) => {
+    const buf = ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0, l = 0; i < d.length; i++) { l = (l+.02*(Math.random()*2-1))/1.02; d[i] = l*3; }
+    const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = buf; s.loop = true; b.type = "bandpass"; b.frequency.value = f; g.gain.value = vol; s.connect(b).connect(g).connect(gain); s.start();
+  });
+}
+function thud(){
+  if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+  o.frequency.value = 75; g.gain.setValueAtTime(.2*cfg.sfx/100,t); g.gain.exponentialRampToValueAtTime(.001,t+.09); o.connect(g).connect(gain); o.start(); o.stop(t+.1);
+}
+function drag(e){
+  const r = stick.getBoundingClientRect(); let x = e.clientX-r.left-60, y = e.clientY-r.top-60;
+  const s = Math.min(1,45/(Math.hypot(x,y)||1)); x *= s; y *= s; mx = x/45; my = y/45; knob.style.transform = `translate(${x}px,${y}px)`;
+}
+stick.onpointerdown = e => { sound(); sid = e.pointerId; stick.setPointerCapture(sid); drag(e); };
+stick.onpointermove = e => { if (e.pointerId === sid) drag(e); };
+stick.onpointerup = stick.onpointercancel = () => { sid = null; mx = my = 0; knob.style.transform = ""; };
+stick.onclick = view.onclick = sound;
+view.onpointerdown = e => { lid = e.pointerId; lx = e.clientX; ly = e.clientY; view.setPointerCapture(lid); };
+view.onpointermove = e => { if (e.pointerId !== lid) return; yaw -= (e.clientX-lx)*.005; pitch = Math.max(-.6,Math.min(.6,pitch-(e.clientY-ly)*.004)); lx = e.clientX; ly = e.clientY; };
+view.onpointerup = view.onpointercancel = () => lid = null;
+const free = (x,z) => Math.abs(x) < 25 && z < 23 && z > -35.5 &&
+  !walls.some(([a,b,c,d]) => x > a-.4 && x < b+.4 && z > c-.4 && z < d+.4) &&
+  !people.some(n => { const d = Math.hypot(x-n.g.position.x, z-n.g.position.z); return d < 1.3 && d < Math.hypot(pos.x-n.g.position.x, pos.z-n.g.position.z); });
+
+/* Events */
+let lines = [], talked = new Set(), seen = false, target = null, pentecost = false, peter = null, preached = false;
+function next(){
+  if (preached && !lines.length && $("talk").textContent.startsWith("To be")) { location.href = "story7.html"; return; }
+  const t = lines.shift(); $("talk").hidden = !t; if (t) $("talk").innerHTML = t + " ▼";
+  else if (talked.size >= 3 && !pentecost) startPentecost();
+}
+function queue(l){ const idle = $("talk").hidden; lines.push(...l); if (idle) next(); }
+$("talk").onclick = next;
+$("act").onclick = () => {
+  sound(); const n = target; if (!n) return; n.pause = performance.now()/1000 + 10;
+  const l = [n.say];
+  if (n === peter && !preached) { preached = true; l.length = 0; l.push(
+    "Acts 2:4: They were all <mark>filled with the Holy Spirit</mark> and spoke other languages.",
+    "Acts 2:6: Each person heard them in <mark>their own language</mark>.",
+    "Peter: God <mark>raised Jesus</mark> from death. We all saw him!",
+    "Peter: <mark>Turn back to God</mark> and be baptized, and your sins will be forgiven. (Acts 2:38)",
+    "Acts 2:41: About <mark>3,000 people</mark> believed that day.",
+    "NOAH: Forgiven... even the man who hurt my dad could turn back?", "LUMIO: God's door is open to him too.", "To be continued. Tap for Chapter 7.");
+  } else if (!seen) { seen = true; l.push("NOAH: Wait... you can see me?!", "LUMIO: Yes. This time, they can see you.", "NOAH: Can they see you too?", "LUMIO: No. Only you can."); }
+  else if (talked.size === 1) l.push("NOAH: Uh... my friend here can explain.", n.say.split(":")[0]+": What friend? There is nobody there!");
+  else l.push("NOAH: I'm just visiting.");
+  if (n !== peter) talked.add(n);
+  queue(l);
+};
+person(3,8,0xb0703a,{path:[[3,8],[3,2]],speed:1,say:"Child: Your coat is so blue!"}).g.scale.setScalar(.65);
+person(-2.5,-4,0x3f7a5a,{beard:true,say:"Foreigner: Did you also travel far for the feast?"});
+const kind = n => (n.say || "").split(":")[0];
+const sees = (n) => { const p = n.g.position, a = Math.atan2(pos.x-p.x,pos.z-p.z)-n.g.rotation.y, d = Math.hypot(pos.x-p.x,pos.z-p.z);
+  if (d > 6 || (d > 2 && Math.cos(a) < .3)) return false;
+  for (let k = 1; k < 10; k++) { const x = p.x+(pos.x-p.x)*k/10, z = p.z+(pos.z-p.z)*k/10; if (walls.some(([a,b,c,e]) => x > a && x < b && z > c && z < e)) return false; }
+  return true; };
+function react(n,t){
+  n.saw = true; n.until = t+3.5; n.pause = t+3.5; dress.tag({g:n.g},"?!",3.6); const mark = n.g.children[n.g.children.length-1]; setTimeout(() => mark.visible = false,3500);
+  const who = kind(n), p = n.g.position, ahead = [pos.x-Math.sin(yaw)*1.8, pos.z-Math.cos(yaw)*1.8];
+  if (who === "Soldier") { n.route = [ahead]; queue(["Soldier: You. Stop. State your name.", "NOAH: N-Noah! I'm just walking!", "Soldier: Hmm. Walk on, and cause no trouble."]); }
+  if (who === "Child") { n.follow = t+12; queue(["Child: Look, Mama! Look at his coat!"]); }
+  if (who === "Woman" || who === "Man") queue([who+": (whispering) Look at that boy's clothes..."]);
+}
+function startPentecost(){
+  pentecost = true; sound(); if (gain) gain.gain.value *= 3; setTimeout(() => { if (gain) gain.gain.value /= 3; },6000);
+  const flame = new T.MeshBasicMaterial({color:0xff9a2a});
+  const men = ["Peter","John","James","Andrew"].map((name,i) => {
+    const n = person(-10+i*1.2,-25-i%2*1.5,[0x5a6a5a,0x9a7a50,0x7a4a2a,0x4a5a70][i],{beard:i !== 1,say:name+": Jesus is alive! God has sent his Spirit."}); dress.tag(n,name);
+    const f = new T.Mesh(new T.ConeGeometry(.13,.5,6),flame); f.position.y = .75; n.head.add(f); n.flame = f;
+    n.route = [[-5.5,-26],[-2.8,-26],[-2.4+i*1.6,-21]]; return n;
+  });
+  peter = men[0];
+  [[-1.5,12],[1.5,9],[-2,5],[2,2],[0,-1],[-1,-4]].forEach(([x,z],i) => { const n = person(x,z,[0xa5543f,0x6a5a8a,0xb98a4a][i%3],{beard:i%2,say:"Visitor: I come from far away, yet I hear them in my own language!"}); n.route = [[-2.6+i,-17-i%2*1.3]]; });
+  queue(["A sound like a <mark>strong wind</mark> fills the house. (Acts 2:2)", "What look like <mark>flames</mark> rest on each of them. (Acts 2:3)", "LUMIO: Do you hear that? Follow the crowd.", "NOAH: I'm coming!"]);
+  $("goal").textContent = "Go north on the main street and talk to Peter.";
+}
+queue(["NOAH: Where is everyone going?", "LUMIO: It is Pentecost, 50 days after Passover. The city is full.", "LUMIO: Explore. Talk to people."]);
+$("goal").textContent = "Follow Lumio. He shows where to go. Talk to 3 people.";
+
+function resize(){ camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); }
+addEventListener("resize",resize); resize();
+let prev = 0, frame;
+function loop(now){
+  frame = requestAnimationFrame(loop);
+  const dt = Math.min((now-prev)/1000,.05), t = now/1000; prev = now;
+  const s = Math.sin(yaw), c = Math.cos(yaw), k = Math.min(1,dt*8);
+  vx += ((mx*c+my*s)*3.6 - vx)*k; vz += ((my*c-mx*s)*3.6 - vz)*k;
+  if (free(pos.x+vx*dt,pos.z)) pos.x += vx*dt;
+  if (free(pos.x,pos.z+vz*dt)) pos.z += vz*dt;
+  const sp = Math.hypot(vx,vz), before = Math.sin(step); step += sp*dt*2.4;
+  if (before*Math.sin(step) < 0) thud();
+  camera.position.set(pos.x, H(pos.x,pos.z)+2.1+(sp > .3 ? Math.abs(Math.sin(step))*.05 : 0), pos.z); camera.rotation.set(pitch,yaw,0);
+
+  people.forEach(n => {
+    const p = n.g.position, near = Math.hypot(pos.x-p.x,pos.z-p.z); let swing = 0, look = 0;
+    if (n.say && !n.saw && $("talk").hidden && sees(n)) react(n,t);
+    if (n.follow > t && near > 2.2) n.route = [[pos.x,pos.z]]; else if (n.follow && n.follow <= t) { n.follow = 0; n.route = null; n.path = [[3,8],[3,2]]; }
+    if (n.route && n.route.length) {
+      const [x,z] = n.route[0], dx = x-p.x, dz = z-p.z, d = Math.hypot(dx,dz);
+      if (d < .15 || (near < 1.3 && d < 1.5)) n.route.shift();
+      else { const m = Math.min(d,1.5*dt); p.x += dx/d*m; p.z += dz/d*m; n.g.rotation.y = turn(n.g.rotation.y,Math.atan2(dx,dz),Math.min(1,dt*6)); swing = Math.sin(t*9+n.seed)*.45; }
+    } else if (n.path && n.pause < t && (near > 1.4 || p.z < pos.z - 1.4)) {
+      const [x,z] = n.path[(n.i+1)%n.path.length], dx = x-p.x, dz = z-p.z, d = Math.hypot(dx,dz);
+      if (d < .1) { n.i = (n.i+1)%n.path.length; n.pause = t+1+R(n.seed+t)*3; }
+      else { const m = Math.min(d,n.speed*dt), qx = p.x+dx/d*m, qz = p.z+dz/d*m, q = Math.hypot(pos.x-qx,pos.z-qz); n.g.rotation.y = turn(n.g.rotation.y, Math.atan2(dx,dz), Math.min(1,dt*6)); if (q > 1.4 || q > near) { p.x = qx; p.z = qz; swing = Math.sin(t*n.speed*6+n.seed)*.45; } }
+    } else if (near < 3.5) n.g.rotation.y = Math.atan2(pos.x-p.x,pos.z-p.z);
+    else look = Math.sin(t*.5+n.seed)*.6;
+    p.y = H(p.x,p.z) + (swing ? Math.abs(Math.cos(t*n.speed*6+n.seed))*.05 : 0);
+    n.eyes.forEach(e => e.scale.y = (t+n.seed)%3.7 < .13 ? .02 : .11);
+    const q = t*n.speed*6+n.seed, amp = swing ? 1 : 0;
+    n.legs.forEach((l,j) => { l.hip.rotation.x = Math.sin(q+j*Math.PI)*.55*amp; l.knee.rotation.x = Math.max(0,-Math.cos(q+j*Math.PI))*.9*amp; });
+    n.elbows.forEach(e => e.rotation.x = -.25); n.arms[0].rotation.x = -swing*.7;
+    const gesture = {Merchant:-.8, Potter:-.8, Weaver:-1.4, Mother:-1.2, Soldier:-1.6, Seller:-.6}[kind(n)];
+    n.arms[1].rotation.x = n.until > t && gesture ? gesture : n.say && near < 3 ? -.6+Math.sin(t*3)*.25 : swing*.7;
+    if (near < 6) { const a = Math.atan2(pos.x-p.x,pos.z-p.z)-n.g.rotation.y; look = Math.max(-1.1,Math.min(1.1,Math.atan2(Math.sin(a),Math.cos(a)))); }
+    n.head.rotation.y += (look-n.head.rotation.y)*.08;
+    if (n.flame) n.flame.scale.y = 1+Math.sin(t*12+n.seed)*.2;
+    if (n.say && near < 2.8 && (!target || near < Math.hypot(pos.x-target.g.position.x,pos.z-target.g.position.z))) target = n;
+      });
+    
+  // Lumio is the clue: he walks to the next place and waits there
+  const l = lumio.position, met = w => [...talked].some(n => n.say.startsWith(w));
+  const clue = pentecost ? [-3.8,-19.5] : !met("Old man") ? [3.6,17] : !met("Merchant") ? [5.3,-2.6] : [-4.6,-15];
+  if (clue.join() !== bot.clue) { bot.clue = clue.join(); bot.route = [[0,l.z],[0,clue[1]],clue]; }
+  let go = 0;
+  if (bot.route.length) {
+    const ax = bot.route[0][0]-l.x, az = bot.route[0][1]-l.z, d = Math.hypot(ax,az);
+    if (d < .15) bot.route.shift();
+    else { const m = Math.min(d,3*dt); l.x += ax/d*m; l.z += az/d*m; go = Math.sin(t*9)*.45; lumio.rotation.y = turn(lumio.rotation.y, Math.atan2(ax,az), Math.min(1,dt*7)); }
+  } else lumio.rotation.y = turn(lumio.rotation.y, Math.atan2(pos.x-l.x,pos.z-l.z), Math.min(1,dt*3));
+  l.y = H(l.x,l.z) + Math.sin(t*2)*.02;
+  bot.feet[0].position.z = go*.4; bot.feet[1].position.z = -go*.4; bot.arms[0].rotation.x = go;
+  bot.arms[1].rotation.x = go ? -go : -2.6 + Math.sin(t*5)*.25; // waves: "over here"
+  bot.head.rotation.y = 0;
+  // Donkey and cloth
+  const dx = 12 + Math.sin(t*.2)*5, going = Math.abs(Math.cos(t*.2)) > .4;
+  if (Math.hypot(pos.x-dx,pos.z+7) > 1.8) { donkey.position.set(dx,H(dx,-7),-7); donkey.rotation.y = Math.cos(t*.2) > 0 ? 1.57 : -1.57; dlegs.forEach((d,i) => d.rotation.x = going ? Math.sin(t*5+(i%3 ? 3.14 : 0))*.35 : 0); }
+  dhead.rotation.x = Math.sin(t*1.3)*.15;
+  cloths.forEach((m,i) => m.rotation.x = Math.sin(t*1.8+i)*.05);
+  if (target && Math.hypot(pos.x-target.g.position.x,pos.z-target.g.position.z) > 3) target = null;
+  $("act").hidden = !target || !$("talk").hidden;
+  renderer.render(scene,camera);
+}
+frame = requestAnimationFrame(loop);
+document.addEventListener("visibilitychange",() => { cancelAnimationFrame(frame); if (ac) document.hidden ? ac.suspend() : ac.resume(); if (!document.hidden) { prev = performance.now(); frame = requestAnimationFrame(loop); } });
+["contextmenu","gesturestart","dblclick"].forEach(n => document.addEventListener(n,e => e.preventDefault()));
+</script>
+</body>
+</html>
