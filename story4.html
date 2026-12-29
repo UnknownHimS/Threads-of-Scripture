@@ -1,0 +1,223 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>The Living Word: Peace Be With You</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}html,body{height:100%;overflow:hidden;touch-action:none;font-family:sans-serif}canvas{position:fixed;inset:0}
+#goal{position:fixed;top:calc(10px + env(safe-area-inset-top));left:14px;right:14px;text-align:center;font:14px Georgia,serif;color:#fff3d6;background:#2c1e12cc;border-radius:12px;padding:8px}
+#bub{position:fixed;z-index:3;width:230px;background:#fff;color:#111;border:3px solid #111;border-radius:48%/38%;padding:16px 20px;text-align:center;font-weight:bold;font-size:15px;line-height:1.35}
+#bub:after{content:"▼";display:block;font-size:10px;margin-top:4px}#bub.verse{border-radius:12px;background:#fff7e0}mark{background:#ffd84d}small{display:block;margin-top:6px;font-weight:normal}#bub.me{border-radius:8px;border-style:double;border-width:6px}
+#stick{position:fixed;left:24px;bottom:calc(28px + env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:#fff3;border:2px solid #fff9}#knob{position:absolute;left:35px;top:35px;width:46px;height:46px;border-radius:50%;background:#fffb}
+#fade{position:fixed;inset:0;z-index:2;background:#000;display:flex;align-items:center;justify-content:center;color:#fff0c2;font:28px Georgia,serif;pointer-events:none;transition:opacity 1.5s}[hidden]{display:none!important}</style></head><body>
+<div id="goal" hidden></div><div id="bub" hidden></div><div id="stick" hidden><div id="knob"></div></div><div id="fade"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id), T = THREE;
+let cfg = {master:70, muted:false};
+try { Object.assign(cfg, JSON.parse(localStorage.getItem("tlw_settings"))); localStorage.setItem("tlw_chapter","story4.html"); } catch(e) {}
+const renderer = new T.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+document.body.prepend(renderer.domElement);
+const scene = new T.Scene(), camera = new T.PerspectiveCamera(65,1,.1,150), shot = new T.PerspectiveCamera(40,4/3,.1,150);
+camera.rotation.order = "YXZ";
+scene.background = new T.Color(0x2a2030); scene.fog = new T.Fog(0x2a2030, 30, 80);
+scene.add(new T.HemisphereLight(0xb9aecb, 0x4a3a30, .8));
+const sun = new T.DirectionalLight(0xffb37a, .55); sun.position.set(-8,6,6); scene.add(sun);
+const cube = new T.BoxGeometry(1,1,1), ball = new T.IcosahedronGeometry(1,0), mats = {};
+const mat = c => mats[c] || (mats[c] = new T.MeshLambertMaterial({color:c}));
+function mesh(geo, c, s, p, parent = scene, m){
+  const b = new T.Mesh(geo, m || mat(c)); b.scale.set(...s); b.position.set(...p);
+  b.castShadow = b.receiveShadow = true; parent.add(b); return b;
+}
+const box = (c,s,p,parent,m) => mesh(cube,c,s,p,parent,m);
+const blob = (c,s,p,parent) => mesh(ball,c,s,p,parent);
+const group = (p, parent = scene) => { const g = new T.Group(); g.position.set(...p); parent.add(g); return g; };
+
+const actors = [];
+function person(x,z,robe,sash,hair,o = {}){
+  const g = group([x,0,z]), skin = 0xd9a06c;
+  const feet = [-.2,.2].map(i => { const f = group([i,.1,0], g); box(0x5a3418, [.3,.12,.42], [0,0,.05], f); return f; });
+  mesh(new T.CylinderGeometry(.34,.5,1.35,8), robe, [1,1,.75], [0,.82,0], g);
+  box(robe, [.78,.55,.44], [0,1.6,0], g);
+  box(0x4a2a18, [.8,.12,.5], [0,1.28,0], g);
+  if (sash) { box(sash, [.24,1.05,.06], [0,1.55,.24], g).rotation.z = -.7; box(sash, [.3,1,.06], [-.22,.8,.36], g).rotation.z = -.12; }
+  const arms = [-.52,.52].map(i => { const a = group([i,1.82,0], g); box(robe, [.24,.6,.3], [0,-.28,0], a); box(skin, [.22,.28,.26], [0,-.72,0], a); return a; });
+  const head = group([0,2.18,0], g);
+  box(skin, [.6,.6,.56], [0,0,0], head);
+  const eyes = [-.13,.13].map(i => box(0x2a1608, [.09,.11,.02], [i,.04,.29], head));
+  box(hair, [.66,.18,.62], [0,.33,-.02], head);
+  for (let i = 0; i < 22; i++) { const a = 1.25 + i%8*.54; blob(hair, [.14,.17,.14], [Math.sin(a)*.34, .24 - Math.floor(i/8)*(o.long ? .23 : .1), Math.cos(a)*.3], head); }
+  if (o.beard !== false) { box(hair, [.5,.2,.12], [0,-.23,.27], head); box(hair, [.24,.06,.04], [0,-.1,.3], head); }
+  g.rotation.order = "YXZ";
+  const low = [...g.children].filter((c,i) => i < 3 || (sash && c.position.y === .8));
+  const up = group([0,1.28,0], g);
+  [...g.children].forEach(c => { if (c !== up && !low.includes(c)) { up.add(c); c.position.y -= 1.28; } });
+  const n = {g, head, arms, feet, eyes, up, low, bend:0, idle:o.idle ?? 6, seed:Math.random()*9, look:null, talk:false, to:null};
+  actors.push(n); return n;
+}
+function lumio(x,z){
+  const g = group([x,0,z]), W = 0xeef0f8, B = 0x3566d6, cyan = new T.MeshBasicMaterial({color:0x55d8ff});
+  const feet = [-.2,.2].map(i => { const f = group([i,0,0], g); box(B, [.34,.12,.46], [0,.06,.05], f); box(W, [.3,.3,.36], [0,.27,0], f); box(0x1c2450, [.16,.14,.16], [0,.48,0], f); box(W, [.24,.22,.28], [0,.62,0], f); return f; });
+  box(B, [.46,.18,.32], [0,.8,0], g); blob(W, [.42,.36,.3], [0,1.13,0], g); box(W, [.56,.46,.4], [0,1.13,0], g);
+  mesh(new T.CircleGeometry(.12,20), 0, [1,1,1], [0,1.15,.21], g, cyan);
+  const arms = [-.45,.45].map(i => { const a = group([i,1.3,0], g); blob(B, [.14,.14,.14], [0,0,0], a); box(W, [.2,.34,.22], [0,-.24,0], a); box(0x1c2450, [.2,.2,.22], [0,-.54,0], a); return a; });
+  const head = group([0,1.82,0], g);
+  box(W, [1,.74,.66], [0,0,0], head); box(W, [.88,.86,.56], [0,0,0], head);
+  box(0x0c1238, [.78,.52,.04], [0,0,.34], head);
+  const eyes = [-.18,.18].map(i => { const e = group([i,.02,.37], head); mesh(new T.TorusGeometry(.085,.025,6,12,Math.PI), 0, [1,1,1], [0,0,0], e, cyan); return e; });
+  mesh(new T.TorusGeometry(.07,.018,6,10,Math.PI), 0, [1,1,1], [0,-.13,.37], head, cyan).rotation.z = Math.PI;
+  [-.55,.55].forEach(i => { box(B, [.14,.4,.4], [i,0,0], head); box(W, [.07,.5,.08], [i,.45,0], head); mesh(new T.TorusGeometry(.14,.035,8,20), 0, [1,1,1], [i*1.16,0,0], head, cyan).rotation.y = Math.PI/2; });
+  const n = {g, head, arms, feet, eyes, idle:6, seed:0, look:null, talk:false, to:null};
+  actors.push(n); return n;
+}
+
+const H = () => 0, TX = 999, TZ = 999, circles = [[0,0,1.6]];
+// An upper room with a locked door (John 20:19)
+box(0x5c4330,[14,.3,14],[0,5.3,1]).castShadow = false;
+box(0x7a5a3c,[14,1,14],[0,-.5,1]);
+[[0,-6,14,.4],[0,8,14,.4],[-7,1,.4,14],[7,1,.4,14]].forEach(([x,z,w,d]) => box(0xc9b293,[w,5,d],[x,2.5,z]));
+box(0x5a3a22,[1.8,3.2,.15],[3.5,1.6,-5.75]); box(0x2a1c10,[2.4,.2,.2],[3.5,1.7,-5.65]);
+for (let x = -6; x <= 6; x += 2) box(0x4a3018,[.25,.25,14],[x,5,1]);
+box(0x6b4828,[3,.2,1.4],[0,.9,0]); [-1.3,1.3].forEach(x => box(0x6b4828,[.2,.9,1.2],[x,.45,0]));
+[-.7,.2,.9].forEach(x => blob(0xc89a55,[.22,.12,.18],[x,1.08,0]));
+[-4,4].forEach(x => { box(0x9a5a34,[.3,.4,.3],[x,2.4,-5.6]); box(0xffc860,[.1,.22,.1],[x,2.75,-5.6]); const l = new T.PointLight(0xffb060,.7,14); l.position.set(x,3,-5); scene.add(l); });
+function tag(n,name,y = 3.05){
+  const c = document.createElement("canvas"); c.width = 512; c.height = 80; const k = c.getContext("2d");
+  k.font = "bold 40px sans-serif"; k.textAlign = "center"; k.lineWidth = 8; k.strokeStyle = "#000"; k.strokeText(name,256,54); k.fillStyle = "#fff"; k.fillText(name,256,54);
+  const sp = new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c), depthTest:false, fog:false})); sp.scale.set(3,.47,1); sp.position.y = y; n.g.add(sp); n.tag = sp; return n;
+}
+function human(n){
+  const skin = 0xc98e5e, robe = n.up.children[0].material.color.getHex();
+  n.feet.forEach(f => f.visible = false);
+  const cyl = n.low.find(c => c.geometry && c.geometry.type === "CylinderGeometry"); if (cyl) { cyl.scale.y = .72; cyl.position.y = 1.05; }
+  n.legs = [-.18,.18].map(x => { const hip = group([x,1,0],n.g); box(robe,[.25,.5,.28],[0,-.23,0],hip); const knee = group([0,-.48,0],hip); box(skin,[.18,.46,.2],[0,-.22,0],knee); box(0x4a2a14,[.25,.1,.42],[0,-.47,.08],knee); return {hip,knee}; });
+  n.elbows = n.arms.map(a => { const e = group([0,-.5,0],a); a.children.filter(c => c !== e && c.position.y < -.6).forEach(c => { a.remove(c); e.add(c); c.position.y += .5; }); return e; });
+  box(0xb87c4e,[.09,.16,.09],[0,-.05,.31],n.head); box(0x5a2a20,[.18,.04,.02],[0,-.18,.29],n.head);
+  [-.13,.13].forEach(x => box(0x24140a,[.17,.045,.03],[x,.14,.29],n.head));
+  n.phase = 0; n.v = 0; return n;
+}
+function make(x,z,robe,veil,long){ const n = human(person(x,z,robe,0,0x2a1a10,{long, beard:!veil})); if (veil) { box(veil,[.76,.14,.72],[0,.42,-.03],n.head); box(veil,[.76,.8,.14],[0,0,-.38],n.head); } n.g.position.y = H(x,z); n.g.rotation.y = Math.atan2(-x,-z); return n; }
+const lumio_ = lumio(3,5); lumio_.still = true; lumio_.spot = [2.6,3,0,-3]; lumio_.phase = 0; tag(lumio_,"Lumio",2.75);
+const men = [["Peter",-2.6,-2,0x5a6a5a],["John",-3.8,0,0x9a7a50],["Andrew",-3.4,2.2,0x4a5a70],["James",3.4,-1,0x7a4a2a],["Matthew",3.8,1.4,0x6a5a7a]].map(([t,x,z,c]) => { const n = tag(make(x,z,c,0,t === "John"),t); n.sad = true; return n; });
+/* Player, sound, speech bubbles */
+const pos = {x:0,z:6.8}; let yaw = 0, pitch = -.06, mx = 0, my = 0, sid = null, lid = null, lx, ly, free = false, face = null, speaker = null, step = 0, ac;
+const stick = $("stick"), knob = $("knob"), view = renderer.domElement, bub = $("bub");
+function sound(){
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC || cfg.muted) return; if (ac) return ac.resume();
+  ac = new AC(); const buf = ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0, l = 0; i < d.length; i++) { l = (l+.02*(Math.random()*2-1))/1.02; d[i] = l*3; }
+  const s = ac.createBufferSource(), g = ac.createGain(); const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 350; s.buffer = buf; s.loop = true; g.gain.value = cfg.master/900; s.connect(f).connect(g).connect(ac.destination); s.start();
+}
+function thud(){ if (!ac) return; const s = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; s.frequency.value = 70; g.gain.setValueAtTime(.15,t); g.gain.exponentialRampToValueAtTime(.001,t+.09); s.connect(g).connect(ac.destination); s.start(); s.stop(t+.1); }
+function drag(e){ const r = stick.getBoundingClientRect(); let x = e.clientX-r.left-60, y = e.clientY-r.top-60; const s = Math.min(1,45/(Math.hypot(x,y)||1)); x *= s; y *= s; mx = x/45; my = y/45; knob.style.transform = `translate(${x}px,${y}px)`; }
+const stop = () => { sid = null; mx = my = 0; knob.style.transform = ""; };
+stick.onpointerdown = e => { sound(); sid = e.pointerId; stick.setPointerCapture(sid); drag(e); };
+stick.onpointermove = e => { if (e.pointerId === sid) drag(e); };
+stick.onpointerup = stick.onpointercancel = stop;
+view.onpointerdown = e => { lid = e.pointerId; lx = e.clientX; ly = e.clientY; view.setPointerCapture(lid); };
+view.onpointermove = e => { if (e.pointerId !== lid) return; face = null; yaw -= (e.clientX-lx)*.005; pitch = Math.max(-.5,Math.min(.6,pitch-(e.clientY-ly)*.004)); lx = e.clientX; ly = e.clientY; };
+view.onpointerup = view.onpointercancel = () => lid = null;
+const wait = s => new Promise(r => setTimeout(r,s*1000));
+function say(who,text){
+  const n = {LUMIO:lumio_, THOMAS:say.thomas, JESUS:say.jesus}[who];
+  speaker = n || null; if (n) face = n.g;
+  bub.textContent = text; bub.className = who === "NOAH" ? "me" : ""; bub.hidden = false;
+  return new Promise(r => bub.onclick = () => { sound(); bub.hidden = true; speaker = null; r(); });
+}
+function verse(ref,html){ speaker = null; bub.className = "verse"; bub.innerHTML = html+"<small>"+ref+" (simple words)</small>"; bub.hidden = false; return new Promise(r => bub.onclick = () => { bub.hidden = true; r(); }); }
+const N = t => say("NOAH",t), L = t => say("LUMIO",t), J = t => say("JESUS",t), M = t => say("MARY",t);
+const walk = (n,x,z,speed = 1.4) => new Promise(done => n.to = {x,z,speed,done});
+const control = on => { free = on; stick.hidden = !on; if (on) face = null; else stop(); };
+const goal = t => { $("goal").textContent = t; $("goal").hidden = !t; };
+const near = (x,z,d) => new Promise(r => { const id = setInterval(() => { if (Math.hypot(pos.x-x,pos.z-z) < d) { clearInterval(id); r(); } },300); });
+const fade = async (v,text = "") => { if (text) $("fade").textContent = text; $("fade").style.opacity = v; await wait(1.8); if (!v) $("fade").textContent = ""; };
+const sky = c => { scene.background.setHex(c); scene.fog.color.setHex(c); };
+
+/* Story */
+async function play(){
+  face = men[0].g; await wait(.5); await fade(0); control(true);
+  await verse("John 20:19","It was <mark>Sunday evening</mark>. The friends of Jesus <mark>locked the doors</mark> because they were afraid.");
+  await N("They look scared."); await L("They have heard Mary's news. They do not understand it yet.");
+  const jesus = tag(make(0,-3,0xfdfaf0,0,true),"Jesus"); jesus.g.rotation.y = 0; say.jesus = jesus; face = jesus.g;
+  men.forEach(n => { n.sad = false; n.look = jesus.g; });
+  await J("Peace be with you.");
+  jesus.reach = false; await J("Look at my hands and my side.");
+  await verse("John 20:20","The disciples were <mark>very happy</mark> when they saw the Lord.");
+  await J("As the Father sent me, so I send you.");
+  await fade(1,"Eight days later"); jesus.g.visible = false;
+  const th = tag(make(1.8,2,0x8a5a3a),"Thomas"); say.thomas = th; th.look = jesus.g; face = th.g; await fade(0);
+  await verse("John 20:25","Thomas was not there before. He said, <mark>Unless I see, I will not believe.</mark>");
+  jesus.g.visible = true; face = jesus.g; await J("Peace be with you. Thomas, see my hands. Stop doubting and believe.");
+  await walk(th,.9,-2.3,.8); th.stoop = true; face = th.g;
+  await say("THOMAS","My Lord and my God!");
+  face = jesus.g; await J("Happy are those who have not seen me and yet believe.");
+  await N("...I think I wanted to see first, too.");
+  await verse("John 21","Later, by the <mark>Sea of Galilee</mark>, Jesus made breakfast for his friends and forgave <mark>Peter</mark>.");
+  await verse("Matthew 28:19","<mark>Go and make disciples</mark> of all nations.");
+  await verse("Acts 1:3, 9","Jesus was seen for <mark>40 days</mark>. Then he was <mark>taken up to heaven</mark>.");
+  await verse("Acts 2","Then God sent the <mark>Holy Spirit</mark>, and his friends told everyone.");
+  await N("He forgave Peter..."); await L("Yes."); await N("Maybe I can learn to forgive too.");
+  await fade(1,"To Jerusalem"); location.href = "story5.html";
+}
+function resize(){ camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); }
+addEventListener("resize",resize); resize();
+const turn = (a,b,k) => a + Math.atan2(Math.sin(b-a),Math.cos(b-a))*k, head = new T.Vector3();
+let prev = 0, frame;
+function loop(now){
+  frame = requestAnimationFrame(loop);
+  const dt = Math.min((now-prev)/1000,.05), t = now/1000; prev = now;
+  if (free) {
+    const s = Math.sin(yaw), c = Math.cos(yaw), ok = (x,z) => Math.abs(x) < 6 && z > -5 && z < 7 && !(Math.abs(x-TX) < 7.3 && z > TZ-6.5 && z < TZ+2.6) && !actors.some(n => !n.still && n.g.visible && Math.hypot(x-n.g.position.x,z-n.g.position.z) < 1.2 && Math.hypot(x-n.g.position.x,z-n.g.position.z) < Math.hypot(pos.x-n.g.position.x,pos.z-n.g.position.z)) && !(Math.hypot(x-lumio_.g.position.x,z-lumio_.g.position.z) < 1.2 && Math.hypot(x-lumio_.g.position.x,z-lumio_.g.position.z) < Math.hypot(pos.x-lumio_.g.position.x,pos.z-lumio_.g.position.z)) && !circles.some(([a,b,r]) => Math.hypot(x-a,z-b) < r+.3 && Math.hypot(x-a,z-b) < Math.hypot(pos.x-a,pos.z-b));
+    const vx = (mx*c+my*s)*3.6*dt, vz = (my*c-mx*s)*3.6*dt, before = Math.sin(step);
+    if (ok(pos.x+vx,pos.z)) pos.x += vx; if (ok(pos.x,pos.z+vz)) pos.z += vz;
+    step += Math.hypot(vx,vz)*2.4; if (before*Math.sin(step) < 0) thud();
+  }
+  if (face) yaw = turn(yaw, Math.atan2(pos.x-face.position.x,pos.z-face.position.z), dt*2);
+  camera.position.set(pos.x, H(pos.x,pos.z)+2.1+Math.abs(Math.sin(step))*.03, pos.z); camera.rotation.set(pitch,yaw,0);
+  actors.forEach((n,i) => {
+    if (n.still) return;
+    let swing = 0, want = 0, dx = 0, dz = 0, d = 0; const p = n.g.position, k = Math.min(1,dt*6);
+    if (n.to) {
+      dx = n.to.x-p.x; dz = n.to.z-p.z; d = Math.hypot(dx,dz);
+      if (d < .12 || (free && d < 1.5 && Math.hypot(pos.x-n.to.x,pos.z-n.to.z) < 1.5)) { const done = n.to.done; n.to = null; n.v = 0; done(); }
+      else { const a = Math.atan2(dx,dz); n.g.rotation.y = turn(n.g.rotation.y,a,k); want = Math.min(n.to.speed, d*1.8+.25)*Math.max(0,Math.cos(a-n.g.rotation.y)); }
+    } else { const f = n.faceTo || n.look; if (f) n.g.rotation.y = turn(n.g.rotation.y, Math.atan2(f.position.x-p.x,f.position.z-p.z), dt*3); }
+    n.v += (want-n.v)*Math.min(1,dt*4);
+    if (n.to && d) { const m = Math.min(d,n.v*dt); p.x += dx/d*m; p.z += dz/d*m; n.phase += m*3.4; }
+    const amp = Math.min(1,n.v/.8); swing = Math.sin(n.phase)*amp;
+    // keep space around the player and each other
+    const push = (o,r) => { const ox = p.x-o.x, oz = p.z-o.z, q = Math.hypot(ox,oz); if (q < r && q > .01) { p.x += ox/q*(r-q); p.z += oz/q*(r-q); } };
+    if (free) push(pos,1.4);
+    if (!n.carry) actors.forEach(m => { if (m !== n && !m.still && m.g.visible) push(m.g.position,.9); });
+    const breath = Math.sin(t*1.7+i)*.012;
+    p.y = H(p.x,p.z) + Math.abs(Math.cos(n.phase))*.06*amp;
+    n.legs.forEach((leg,j) => { const q = n.phase+j*Math.PI; leg.hip.rotation.x = Math.sin(q)*.55*amp; leg.knee.rotation.x = Math.max(0,-Math.cos(q))*.9*amp; });
+    n.arms.forEach((a,j) => { a.rotation.x += ((n.reach ? -2.5 : n.push ? -1.45 : n.carry ? -.45 : n.sad && !amp ? -.5 : (j ? 1 : -1)*swing*.5) - a.rotation.x)*k; n.elbows[j].rotation.x += ((n.reach ? -.2 : n.push ? -.1 : n.carry ? -1.1 : n.sad && !amp ? -1.6 : -.15-amp*.25) - n.elbows[j].rotation.x)*k; });
+    n.up.rotation.x += ((n.stoop ? .75 : n.push ? .45 : n.sad && !amp ? .2+Math.sin(t*4+i)*.02 : amp*.07+breath) - n.up.rotation.x)*k;
+    n.up.rotation.y = swing*.08; n.up.rotation.z = amp ? 0 : Math.sin(t*.5+i*2)*.025;
+    n.head.rotation.x += ((n.sad ? .35 : 0) - n.head.rotation.x)*k; n.head.rotation.y += ((amp > .1 || n.look ? 0 : Math.sin(t*.35+i*2)*.35) - n.head.rotation.y)*k*.4;
+    n.eyes.forEach(e => e.scale.y = (t+i*1.3)%3.8 < .12 ? .02 : .11);
+    if (n.tag) n.tag.visible = Math.hypot(pos.x-p.x,pos.z-p.z) < 16;
+  });
+  const l = lumio_.g.position, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  // Lumio walks to his own spot, then stands and looks at what matters there
+  const goTo = lumio_.spot, gx = goTo[0]-l.x, gz = goTo[1]-l.z, gd = Math.hypot(gx,gz);
+  let go = 0;
+  if (gd > .1) {
+    const a = Math.atan2(gx,gz), m = Math.min(gd,1.5*dt, gd*dt*2+.01);
+    lumio_.g.rotation.y = turn(lumio_.g.rotation.y,a,dt*6); l.x += gx/gd*m; l.z += gz/gd*m; lumio_.phase += m*6; go = Math.sin(lumio_.phase);
+  } else lumio_.g.rotation.y = turn(lumio_.g.rotation.y, Math.atan2(goTo[2]-l.x,goTo[3]-l.z), dt*3);
+  lumio_.feet.forEach((f,j) => { const q = j ? -go : go; f.position.z = q*.22; f.position.y = go ? Math.max(0,Math.cos(lumio_.phase+j*Math.PI))*.1 : 0; });
+  lumio_.arms.forEach((a,j) => a.rotation.x = (j ? 1 : -1)*go*.35);
+  lumio_.head.rotation.x += ((go ? 0 : -.2)-lumio_.head.rotation.x)*dt*3;
+  l.y = H(l.x,l.z);
+  renderer.render(scene,camera);
+  if (!bub.hidden) {
+    let x = innerWidth/2, y = innerHeight*.6;
+    if (speaker) { head.copy(speaker.g.position); head.y += 3; head.project(camera); if (head.z < 1) { x = (head.x+1)*innerWidth/2; y = (1-head.y)*innerHeight/2; } }
+    bub.style.left = Math.max(8,Math.min(innerWidth-238,x-115))+"px"; bub.style.top = Math.max(60,Math.min(innerHeight-290,y-bub.offsetHeight))+"px";
+  }
+}
+frame = requestAnimationFrame(loop);
+document.addEventListener("visibilitychange",() => { cancelAnimationFrame(frame); if (ac) document.hidden ? ac.suspend() : ac.resume(); if (!document.hidden) { prev = performance.now(); frame = requestAnimationFrame(loop); } });
+["contextmenu","gesturestart","dblclick"].forEach(n => document.addEventListener(n,e => e.preventDefault()));
+play();
+</script></body></html>
