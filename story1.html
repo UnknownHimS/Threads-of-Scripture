@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>The Living Word: Chapter 1</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;touch-action:none;font-family:Georgia,serif;color:#fff3d6}
+body{background:linear-gradient(#55407c,#d87886 35%,#ffc474 55%,#8a6a55)}
+canvas{position:fixed;inset:0}
+.box{position:fixed;left:14px;right:14px;background:rgba(30,18,48,.9);border:1.5px solid #e7bd62;border-radius:18px;padding:16px;line-height:1.5;font-size:17px}
+#goal{top:calc(12px + env(safe-area-inset-top));text-align:center;font-size:15px;padding:9px}
+#talk{bottom:calc(20px + env(safe-area-inset-bottom));z-index:3}
+#who{color:#ffd276;font-weight:bold}
+button{font:bold 16px Georgia,serif;color:#35200f;background:#f0c566;border:0;border-radius:14px;padding:13px;width:100%;margin-top:10px}
+#stick{position:fixed;left:24px;bottom:calc(28px + env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.15);border:2px solid rgba(255,255,255,.5)}
+#knob{position:absolute;left:35px;top:35px;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.65)}
+#act{position:fixed;right:20px;bottom:calc(60px + env(safe-area-inset-bottom));width:110px}
+#intro{position:fixed;inset:0;z-index:4;display:flex;flex-direction:column;justify-content:flex-end;padding:20px 20px calc(24px + env(safe-area-inset-bottom));text-align:center;font-size:18px;line-height:1.5;text-shadow:0 1px 4px #000;background:#120c1e}
+#intro *{position:relative}
+#intro img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#intro #bg{object-fit:cover;filter:blur(18px) brightness(.5);transform:scale(1.1)}
+#intro p{background:rgba(20,12,36,.75);border-radius:12px;padding:8px}
+#fade{position:fixed;inset:0;z-index:5;background:#fff;opacity:0;pointer-events:none;transition:opacity 1.5s}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="goal" class="box">Drag the circle to walk. Drag the screen to look. Find the little robot.</div>
+<div id="stick"><div id="knob"></div></div>
+<button id="act" hidden>Talk</button>
+<div id="talk" class="box" hidden><div id="who"></div><div id="line"></div><div id="choices"></div></div>
+<div id="intro"><img id="bg" alt=""><img id="pic" alt=""><p id="card"></p><button id="next">Continue</button></div>
+<div id="fade"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let cfg = {master:70, sfx:80, quality:"medium", muted:false};
+try { Object.assign(cfg, JSON.parse(localStorage.getItem("tlw_settings"))); } catch(e) {}
+try { localStorage.setItem("tlw_chapter", "story1.html"); } catch(e) {}
+
+/* Audio */
+let ac, out, fx;
+function initAudio(){
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (ac || !AC) return;
+  ac = new AC(); out = ac.createGain(); out.gain.value = cfg.muted ? 0 : cfg.master/100; out.connect(ac.destination);
+  fx = ac.createGain(); fx.gain.value = cfg.sfx/100; fx.connect(out);
+  [110, 164.8, 261.6].forEach(f => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.value = .02; o.connect(g).connect(out); o.start(); });
+}
+function tone(f, to, dur = .15, delay = 0){
+  if (!ac) return;
+  const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(.15, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(fx); o.start(t); o.stop(t + dur);
+}
+
+/* Story */
+const cards = [
+  "Noah and his dad were walking home when a robber struck.",
+  "Dad! Please, stay with me!",
+  "Later, at the hospital, Dad is taken into the ICU.",
+  "Outside the hospital, a little robot is waiting."
+];
+let card = 0, mode = "intro";
+const PICS = ["image1.png", "image2.png", "image3.png"];
+const shot = () => $("pic").src = $("bg").src = PICS[[0,0,1,2][card]];
+shot();
+$("card").textContent = cards[0];
+$("next").onclick = () => {
+  initAudio(); tone(500, 700);
+  const el = document.documentElement;
+  if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {});
+  if (++card < cards.length) { $("card").textContent = cards[card]; shot(); }
+  else { $("intro").hidden = true; mode = "walk"; }
+};
+
+function say(lines, done){
+  mode = "talk"; $("talk").hidden = false; $("act").hidden = $("stick").hidden = true;
+  let i = 0;
+  const show = () => {
+    const [who, text, options] = lines[i];
+    $("who").textContent = who; $("line").textContent = text; $("choices").innerHTML = "";
+    (options || [["Next"]]).forEach(([label, reply]) => {
+      const b = document.createElement("button"); b.textContent = label;
+      b.onclick = () => {
+        tone(600, 800);
+        if (reply) lines.splice(i + 1, 0, ["Lumio", reply]);
+        if (++i < lines.length) show();
+        else { $("talk").hidden = true; $("stick").hidden = false; mode = "walk"; done(); }
+      };
+      $("choices").appendChild(b);
+    });
+  };
+  show();
+}
+const script = () => [
+  ["Lumio", "Noah, I'm Lumio. I saw what happened, and I'm still with you."],
+  ["Noah", "My dad is in there. The man who hurt him just ran away."],
+  ["Lumio", "I'm so sorry. What is the biggest feeling inside you right now?", [
+    ["I'm angry", "Anger can show how much you love him. You don't have to carry it alone."],
+    ["I'm scared", "It's okay to be scared. Even brave hearts tremble when someone they love is hurt."]
+  ]],
+  ["Noah", "Why would anyone do that? Does anybody even care?"],
+  ["Lumio", "Long ago, Jesus told of a wounded man on a road, and of who stopped to help him."],
+  ["Lumio", "Jesus also said this about love:"],
+  ["John 15:13 (KJV)", "Greater love hath no man than this, that a man lay down his life for his friends."],
+  ["Lumio", "In simple words: the greatest love is giving your life for your friends."],
+  ["Noah", "I don't know what you're talking about. I'm going back now."]
+];
+
+/* World */
+const T = THREE, low = cfg.quality === "low";
+const renderer = new T.WebGLRenderer({alpha:true, antialias:!low});
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, low ? 1 : cfg.quality === "high" ? 2 : 1.5));
+document.body.prepend(renderer.domElement);
+const scene = new T.Scene(), camera = new T.PerspectiveCamera(65, 1, .1, 150);
+scene.fog = new T.Fog(0xf0a87c, 30, 90);
+scene.add(new T.HemisphereLight(0xffd8c0, 0x55506a, .8));
+const sun = new T.DirectionalLight(0xffa858, .8); sun.position.set(8, 9, 10); scene.add(sun);
+const cube = new T.BoxGeometry(1,1,1), ball = new T.IcosahedronGeometry(1,0), mats = {};
+const mat = c => mats[c] || (mats[c] = new T.MeshLambertMaterial({color:c}));
+const glow = c => new T.MeshBasicMaterial({color:c});
+function box(c, sx,sy,sz, x,y,z, parent = scene, m){
+  const b = new T.Mesh(cube, m || mat(c)); b.scale.set(sx,sy,sz); b.position.set(x,y,z); b.castShadow = b.receiveShadow = true; parent.add(b); return b;
+}
+const hash = n => { const v = Math.sin(n*127.1)*43758.5453; return v - Math.floor(v); };
+renderer.shadowMap.enabled = !low;
+sun.castShadow = true; sun.position.set(7,9,9); sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera, {left:-14, right:14, top:14, bottom:-14});
+// Sky: gradient plus noise clouds, computed per pixel
+scene.add(new T.Mesh(new T.SphereGeometry(120,24,16), new T.ShaderMaterial({side:T.BackSide, fog:false,
+  vertexShader:"varying vec3 d; void main(){ d=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+  fragmentShader:`varying vec3 d;
+  float h(vec2 p){ return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5); }
+  float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
+  void main(){ float y=max(d.y,0.);
+    vec3 c=mix(vec3(1.,.77,.38),vec3(.95,.52,.46),smoothstep(.02,.22,y));
+    c=mix(c,vec3(.40,.31,.57),smoothstep(.18,.6,y));
+    vec2 p=d.xz/(y+.25)*vec2(3.,6.);
+    float k=n(p)*.6+n(p*2.7)*.3+n(p*7.)*.1;
+    c=mix(c,vec3(1.,.62,.50),smoothstep(.56,.75,k)*smoothstep(.05,.2,y));
+    gl_FragColor=vec4(c,1.); }`})));
+// Paving tiles with speckles
+const tc = document.createElement("canvas"); tc.width = tc.height = 256;
+const t = tc.getContext("2d"); t.fillStyle = "#c29478"; t.fillRect(0,0,256,256);
+for (let i = 0; i < 2500; i++) { t.fillStyle = hash(i) > .5 ? "#b88a70" : "#cca084"; t.fillRect(hash(i+1)*256, hash(i+2)*256, 3, 3); }
+t.strokeStyle = "#8d6656"; t.lineWidth = 4; t.strokeRect(0,0,256,256);
+const tex = new T.CanvasTexture(tc); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(40,40);
+const floor = new T.Mesh(new T.PlaneGeometry(80,80), new T.MeshLambertMaterial({map:tex}));
+floor.rotation.x = -Math.PI/2; floor.receiveShadow = true; scene.add(floor);
+// Foliage: many small solids scattered inside an ellipsoid
+function leaves(x,y,z, rx,ry, count, parent = scene){
+  const m = new T.InstancedMesh(ball, new T.MeshLambertMaterial({color:0xffffff, flatShading:true}), count), o = new T.Object3D();
+  for (let i = 0; i < count; i++) {
+    const a = hash(i+x)*6.283, v = hash(i+y+9)*2-1, r = Math.cbrt(hash(i+z+5)), q = Math.sqrt(1-v*v)*r;
+    o.position.set(x + Math.cos(a)*q*rx, y + v*r*ry, z + Math.sin(a)*q*rx);
+    o.rotation.set(a, v*3, r*3); o.scale.setScalar(rx*(.14 + hash(i)*.09)); o.updateMatrix();
+    m.setMatrixAt(i, o.matrix); m.setColorAt(i, new T.Color([0x56761f,0x789229,0x9a9e30][i%3]));
+  }
+  m.castShadow = true; parent.add(m);
+}
+const warm = glow(0xffd58a);
+function sign(text, w,h, x,y,z, parent){
+  const c = document.createElement("canvas"); c.width = 512; c.height = Math.round(512*h/w);
+  const k = c.getContext("2d"); k.fillStyle = "#2c3f70"; k.fillRect(0,0,c.width,c.height); k.fillStyle = "#fff1dc";
+  if (text) { k.font = "bold 84px sans-serif"; k.textAlign = "center"; k.textBaseline = "middle"; k.fillText(text, 256, c.height/2); }
+  else { const u = c.height/7; k.fillRect(256-u, u, 2*u, 5*u); k.fillRect(256-2.5*u, 2.5*u, 5*u, 2*u); }
+  const m = new T.Mesh(new T.PlaneGeometry(w,h), new T.MeshBasicMaterial({map:new T.CanvasTexture(c)}));
+  m.position.set(x,y,z); parent.add(m);
+}
+// Hospital, angled on the left
+const H = new T.Group(); H.position.set(-2.4,0,-7); H.rotation.y = .45; scene.add(H);
+const stone = 0xd9bfa2, trim = 0x4a3a36;
+box(stone, 10,8.4,3, 0,4.2,-1.6, H);
+box(0xe8d0b0, 10.3,.35,3.4, 0,8.55,-1.6, H); box(0xc9ac92, 10.2,.3,.8, 0,4.25,.1, H);
+[-4.9,2.6,4.9].forEach(x => box(stone, .5,8.4,.5, x,4.2,0, H));
+[-3.8,-1.9,1.9,3.8].forEach(x => { box(trim, 1.6,1.7,.1, x,6.7,-.07, H); box(0, 1.4,1.5,.05, x,6.7,0, H, warm); box(trim, .08,1.5,.05, x,6.7,.05, H); });
+[-3.6,-2,2,3.6].forEach(x => { box(trim, 1.55,3.1,.1, x,2.45,-.07, H); box(0, 1.4,2.95,.05, x,2.45,0, H, warm); box(trim, 1.45,.08,.05, x,3.2,.05, H); });
+box(trim, 2.3,3.2,.12, 0,2.5,-.04, H);
+[-.52,.52].forEach(x => { box(0, .9,2.9,.05, x,2.4,.05, H, warm); box(trim, .07,.8,.1, x*.25,2.3,.14, H); box(trim, .9,.07,.06, x,3.3,.09, H); });
+sign("HOSPITAL", 5.2,1.15, .5,4.9,.55, H);
+sign("", 2.2,1.9, .5,6.55,.3, H);
+[0,1,2].forEach(i => box(0xc7a890, 4.6,.3,1.9 - i*.45, 0,.15 + i*.3, .95 - i*.22, H));
+[-3.8,3.8].forEach(x => { box(0xbfa18a, 2.8,.9,1.3, x,.45,1, H); box(0xd3b79c, 2.95,.15,1.45, x,.95,1, H); leaves(x,1.3,1, 1.2,.5, 110, H); });
+// Street lamp
+box(0x4a3a40, .2,6.2,.2, 3.1,3.1,-6); box(0x4a3a40, .4,.5,.4, 3.1,.25,-6);
+box(0x4a3a40, 1,.22,.45, 2.65,6.25,-6); box(0, .75,.08,.35, 2.55,6.11,-6, scene, glow(0xffe9a0));
+// Trees
+function tree(x,z,h,r){ box(0x6e432e, .35,h,.35, x,h/2,z); box(0x6e432e, .18,1.6,.18, x+.4,h-.3,z).rotation.z = -.6; leaves(x,h+.5,z, r,r*.8, 220); }
+tree(2.6,-16,4.2,2.4); tree(8,-13,2.6,1.4); tree(-9,4,4,2);
+box(0x6e432e, .35,5,.35, -3.3,2.5,1); box(0x6e432e, 1.9,.2,.2, -2.5,4.2,1).rotation.z = .45; leaves(-1.9,5.1,1, 1.5,1, 240);
+// Distant buildings
+[[1,-34,7],[7,-30,9],[13,-24,11],[-16,-26,9],[18,-10,8],[-18,4,7]].forEach(([x,z,h]) => {
+  box(0xc9a08c, 5,h,4, x,h/2,z);
+  for (let y = 1.2; y < h-.6; y += 1.5) for (let i = -1.5; i <= 1.5; i++) box(0x7a5f74, .6,.8,.05, x+i,y,z+2.03);
+});
+// Lumio
+const bot = new T.Group(); bot.position.set(1.15,0,-1.4); bot.scale.setScalar(1.2); scene.add(bot);
+const cyan = glow(0x55d8ff), white = 0xeeeef6, blue = 0x2c56ae;
+[-.2,.2].forEach(x => { box(blue, .34,.12,.46, x,.06,.05, bot); box(white, .3,.24,.38, x,.24,.02, bot); box(blue, .17,.12,.17, x,.42,0, bot); box(white, .27,.24,.3, x,.6,0, bot); });
+box(blue, .5,.18,.34, 0,.78,0, bot); box(white, .66,.52,.44, 0,1.12,0, bot); box(blue, .24,.1,.24, 0,1.42,0, bot);
+[-.46,.46].forEach(x => { box(blue, .24,.24,.26, x,1.24,0, bot); box(white, .22,.34,.24, x*1.12,.98,0, bot).rotation.z = x*.4; box(blue, .26,.22,.27, x*1.25,.72,0, bot); });
+box(white, 1,.74,.66, 0,1.84,0, bot); box(white, .9,.82,.56, 0,1.84,0, bot); box(blue, .6,.08,.5, 0,2.27,0, bot);
+box(0x101020, .78,.52,.04, 0,1.83,.34, bot);
+const arc = new T.TorusGeometry(.085,.022,6,12,Math.PI);
+[-.18,.18].forEach(x => { const e = new T.Mesh(arc, cyan); e.position.set(x,1.82,.37); bot.add(e); });
+const core = new T.Mesh(new T.CircleGeometry(.11,20), cyan); core.position.set(0,1.14,.23); bot.add(core);
+[-.57,.57].forEach(x => {
+  box(blue, .16,.44,.4, x,1.84,0, bot); box(white, .06,.5,.06, x,2.3,0, bot);
+  const ring = new T.Mesh(new T.TorusGeometry(.14,.03,8,20), cyan); ring.position.set(x*1.16,1.84,0); ring.rotation.y = Math.PI/2; bot.add(ring);
+});
+
+const portal = new T.Mesh(new T.TorusGeometry(1.4, .16, 8, 32), glow(0xfff1a8));
+portal.position.set(-1.4,1.7,-4.6); portal.visible = false; scene.add(portal);
+
+/* Controls */
+const pos = {x:0, z:6}; let yaw = 0, pitch = .08, mx = 0, my = 0, stickId = null, lookId = null, lx = 0, ly = 0, met = false;
+const stick = $("stick"), knob = $("knob");
+function moveStick(e){
+  const r = stick.getBoundingClientRect();
+  let x = e.clientX - r.left - 60, y = e.clientY - r.top - 60;
+  const s = Math.min(1, 45 / (Math.hypot(x,y) || 1)); x *= s; y *= s;
+  mx = x/45; my = y/45; knob.style.transform = `translate(${x}px,${y}px)`;
+}
+function stop(){ stickId = null; mx = my = 0; knob.style.transform = ""; }
+stick.onpointerdown = e => { stickId = e.pointerId; stick.setPointerCapture(stickId); moveStick(e); };
+stick.onpointermove = e => { if (e.pointerId === stickId) moveStick(e); };
+stick.onpointerup = stick.onpointercancel = stick.onlostpointercapture = stop;
+const view = renderer.domElement;
+view.onpointerdown = e => { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; view.setPointerCapture(lookId); };
+view.onpointermove = e => {
+  if (e.pointerId !== lookId) return;
+  yaw -= (e.clientX - lx)*.005; pitch = Math.max(-.7, Math.min(.7, pitch - (e.clientY - ly)*.004));
+  lx = e.clientX; ly = e.clientY;
+};
+view.onpointerup = view.onpointercancel = () => lookId = null;
+$("act").onclick = () => {
+  stop();
+  say(script(), () => { met = true; portal.visible = true; $("goal").textContent = "Go back into the hospital."; tone(300, 900, 1); });
+};
+
+function leave(){
+  mode = "leave"; stop(); [0,.2,.4].forEach((d,i) => tone(400 + i*200, 1200 + i*200, 1, d));
+  $("fade").style.opacity = 1;
+  try { localStorage.setItem("tlw_chapter", "story2.html"); } catch(e) {}
+  setTimeout(() => location.href = "story2.html", 1700);
+}
+
+function resize(){ camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }
+addEventListener("resize", resize); resize();
+camera.rotation.order = "YXZ";
+
+let frame, prev = performance.now();
+function loop(now){
+  frame = requestAnimationFrame(loop);
+  const dt = Math.min((now - prev)/1000, .05); prev = now;
+  if (mode === "walk") {
+    const s = Math.sin(yaw), c = Math.cos(yaw);
+    pos.x = Math.max(-9, Math.min(7, pos.x + (mx*c + my*s)*4*dt));
+    pos.z = Math.max(-4.8, Math.min(14, pos.z + (my*c - mx*s)*4*dt));
+    $("act").hidden = met || Math.hypot(pos.x - bot.position.x, pos.z - bot.position.z) > 3.2;
+    if (met && Math.hypot(pos.x + 1.4, pos.z + 4.6) < 1) leave();
+  }
+  bot.position.y = .1 + Math.sin(now*.002)*.08;
+  bot.rotation.y = Math.atan2(pos.x - bot.position.x, pos.z - bot.position.z);
+  portal.rotation.z = now*.001;
+  camera.position.set(pos.x, 1.9, pos.z); camera.rotation.set(pitch, yaw, 0);
+  renderer.render(scene, camera);
+}
+frame = requestAnimationFrame(loop);
+document.addEventListener("visibilitychange", () => {
+  cancelAnimationFrame(frame);
+  if (ac) document.hidden ? ac.suspend() : ac.resume();
+  if (!document.hidden) { prev = performance.now(); frame = requestAnimationFrame(loop); }
+});
+["contextmenu","gesturestart","dblclick"].forEach(n => document.addEventListener(n, e => e.preventDefault()));
+</script>
+</body>
+</html>
