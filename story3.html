@@ -1,0 +1,335 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>The Living Word: The Third Day</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}html,body{height:100%;overflow:hidden;touch-action:none;font-family:sans-serif}canvas{position:fixed;inset:0}
+#goal{position:fixed;top:calc(10px + env(safe-area-inset-top));left:14px;right:14px;text-align:center;font:14px Georgia,serif;color:#fff3d6;background:#2c1e12cc;border-radius:12px;padding:8px}
+#bub{position:fixed;z-index:3;width:230px;background:#fff;color:#111;border:3px solid #111;border-radius:48%/38%;padding:16px 20px;text-align:center;font-weight:bold;font-size:15px;line-height:1.35}
+#bub:after{content:"▼";display:block;font-size:10px;margin-top:4px}#bub.verse{border-radius:12px;background:#fff7e0}mark{background:#ffd84d}small{display:block;margin-top:6px;font-weight:normal}#bub.me{border-radius:8px;border-style:double;border-width:6px}
+#stick{position:fixed;left:24px;bottom:calc(28px + env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:#fff3;border:2px solid #fff9}#knob{position:absolute;left:35px;top:35px;width:46px;height:46px;border-radius:50%;background:#fffb}
+#fade{position:fixed;inset:0;z-index:2;background:#000;display:flex;align-items:center;justify-content:center;color:#fff0c2;font:28px Georgia,serif;pointer-events:none;transition:opacity 1.5s}[hidden]{display:none!important}</style></head><body>
+<div id="goal" hidden></div><div id="bub" hidden></div><div id="stick" hidden><div id="knob"></div></div><div id="fade"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id), T = THREE;
+let cfg = {master:70, muted:false};
+try { Object.assign(cfg, JSON.parse(localStorage.getItem("tlw_settings"))); localStorage.setItem("tlw_chapter","story3.html"); } catch(e) {}
+const renderer = new T.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+document.body.prepend(renderer.domElement);
+const scene = new T.Scene(), camera = new T.PerspectiveCamera(65,1,.1,150), shot = new T.PerspectiveCamera(40,4/3,.1,150);
+camera.rotation.order = "YXZ";
+scene.background = new T.Color(0x4b4658); scene.fog = new T.Fog(0x4b4658, 18, 70);
+scene.add(new T.HemisphereLight(0xb9aecb, 0x4a3a30, .8));
+const sun = new T.DirectionalLight(0xffb37a, .55); sun.position.set(-8,6,6); scene.add(sun);
+const cube = new T.BoxGeometry(1,1,1), ball = new T.IcosahedronGeometry(1,0), mats = {};
+const mat = c => mats[c] || (mats[c] = new T.MeshLambertMaterial({color:c}));
+function mesh(geo, c, s, p, parent = scene, m){
+  const b = new T.Mesh(geo, m || mat(c)); b.scale.set(...s); b.position.set(...p);
+  b.castShadow = b.receiveShadow = true; parent.add(b); return b;
+}
+const box = (c,s,p,parent,m) => mesh(cube,c,s,p,parent,m);
+const blob = (c,s,p,parent) => mesh(ball,c,s,p,parent);
+const group = (p, parent = scene) => { const g = new T.Group(); g.position.set(...p); parent.add(g); return g; };
+
+const actors = [];
+function person(x,z,robe,sash,hair,o = {}){
+  const g = group([x,0,z]), skin = 0xd9a06c;
+  const feet = [-.2,.2].map(i => { const f = group([i,.1,0], g); box(0x5a3418, [.3,.12,.42], [0,0,.05], f); return f; });
+  mesh(new T.CylinderGeometry(.34,.5,1.35,8), robe, [1,1,.75], [0,.82,0], g);
+  box(robe, [.78,.55,.44], [0,1.6,0], g);
+  box(0x4a2a18, [.8,.12,.5], [0,1.28,0], g);
+  if (sash) { box(sash, [.24,1.05,.06], [0,1.55,.24], g).rotation.z = -.7; box(sash, [.3,1,.06], [-.22,.8,.36], g).rotation.z = -.12; }
+  const arms = [-.52,.52].map(i => { const a = group([i,1.82,0], g); box(robe, [.24,.6,.3], [0,-.28,0], a); box(skin, [.22,.28,.26], [0,-.72,0], a); return a; });
+  const head = group([0,2.18,0], g);
+  box(skin, [.6,.6,.56], [0,0,0], head);
+  const eyes = [-.13,.13].map(i => box(0x2a1608, [.09,.11,.02], [i,.04,.29], head));
+  box(hair, [.66,.18,.62], [0,.33,-.02], head);
+  for (let i = 0; i < 22; i++) { const a = 1.25 + i%8*.54; blob(hair, [.14,.17,.14], [Math.sin(a)*.34, .24 - Math.floor(i/8)*(o.long ? .23 : .1), Math.cos(a)*.3], head); }
+  if (o.beard !== false) { box(hair, [.5,.2,.12], [0,-.23,.27], head); box(hair, [.24,.06,.04], [0,-.1,.3], head); }
+  g.rotation.order = "YXZ";
+  const low = [...g.children].filter((c,i) => i < 3 || (sash && c.position.y === .8));
+  const up = group([0,1.28,0], g);
+  [...g.children].forEach(c => { if (c !== up && !low.includes(c)) { up.add(c); c.position.y -= 1.28; } });
+  const n = {g, head, arms, feet, eyes, up, low, bend:0, idle:o.idle ?? 6, seed:Math.random()*9, look:null, talk:false, to:null};
+  actors.push(n); return n;
+}
+function lumio(x,z){
+  const g = group([x,0,z]), W = 0xeef0f8, B = 0x3566d6, cyan = new T.MeshBasicMaterial({color:0x55d8ff});
+  const feet = [-.2,.2].map(i => { const f = group([i,0,0], g); box(B, [.34,.12,.46], [0,.06,.05], f); box(W, [.3,.3,.36], [0,.27,0], f); box(0x1c2450, [.16,.14,.16], [0,.48,0], f); box(W, [.24,.22,.28], [0,.62,0], f); return f; });
+  box(B, [.46,.18,.32], [0,.8,0], g); blob(W, [.42,.36,.3], [0,1.13,0], g); box(W, [.56,.46,.4], [0,1.13,0], g);
+  mesh(new T.CircleGeometry(.12,20), 0, [1,1,1], [0,1.15,.21], g, cyan);
+  const arms = [-.45,.45].map(i => { const a = group([i,1.3,0], g); blob(B, [.14,.14,.14], [0,0,0], a); box(W, [.2,.34,.22], [0,-.24,0], a); box(0x1c2450, [.2,.2,.22], [0,-.54,0], a); return a; });
+  const head = group([0,1.82,0], g);
+  box(W, [1,.74,.66], [0,0,0], head); box(W, [.88,.86,.56], [0,0,0], head);
+  box(0x0c1238, [.78,.52,.04], [0,0,.34], head);
+  const eyes = [-.18,.18].map(i => { const e = group([i,.02,.37], head); mesh(new T.TorusGeometry(.085,.025,6,12,Math.PI), 0, [1,1,1], [0,0,0], e, cyan); return e; });
+  mesh(new T.TorusGeometry(.07,.018,6,10,Math.PI), 0, [1,1,1], [0,-.13,.37], head, cyan).rotation.z = Math.PI;
+  [-.55,.55].forEach(i => { box(B, [.14,.4,.4], [i,0,0], head); box(W, [.07,.5,.08], [i,.45,0], head); mesh(new T.TorusGeometry(.14,.035,8,20), 0, [1,1,1], [i*1.16,0,0], head, cyan).rotation.y = Math.PI/2; });
+  const n = {g, head, arms, feet, eyes, idle:6, seed:0, look:null, talk:false, to:null};
+  actors.push(n); return n;
+}
+
+const H = (x,z) => 2.2*Math.exp(-(x*x+z*z)/70) + .28*Math.sin(x*.37)*Math.cos(z*.31) + .08*Math.sin(x*1.4+z*.9);
+const R = n => { const v = Math.sin(n*91.7)*43758.5; return v - Math.floor(v); };
+const road = z => -10 + 4*Math.sin(z*.09);
+// Ground with blended soil colours and worn paths
+const land = new T.PlaneGeometry(130,130,110,110).toNonIndexed(); land.rotateX(-Math.PI/2);
+const P = land.attributes.position, col = [], A = new T.Color(0xb89a72), B = new T.Color(0x8f7656), C = new T.Color(0xc9b690);
+for (let i = 0; i < P.count; i++) {
+  const x = P.getX(i), z = P.getZ(i); P.setY(i,H(x,z));
+  const c = A.clone().lerp(B, .5+.5*Math.sin(x*.23+Math.sin(z*.31)*2)).lerp(C, R(x*3.1+z*7.7)*.4);
+  if (Math.abs(x-road(z)) < 2 || (Math.abs(z-9-Math.sin(x*.2)*2) < 1.1 && x > -9 && x < 27)) c.lerp(C,.7);
+  col.push(c.r,c.g,c.b);
+}
+land.setAttribute("color", new T.Float32BufferAttribute(col,3)); land.computeVertexNormals();
+scene.add(new T.Mesh(land, new T.MeshPhongMaterial({vertexColors:true, flatShading:true, shininess:0})));
+// Broken rocks
+const stoneMat = new T.MeshPhongMaterial({color:0xffffff, flatShading:true, shininess:0});
+const rockGeo = new T.DodecahedronGeometry(1,0), q = rockGeo.attributes.position;
+for (let i = 0; i < q.count; i++) { const k = .7 + R(q.getX(i)*13+q.getY(i)*7+q.getZ(i)*3)*.6; q.setXYZ(i,q.getX(i)*k,q.getY(i)*k,q.getZ(i)*k); }
+const circles = [[0,0,5.5]], o = new T.Object3D();
+function scatter(geo,n,f,m = stoneMat){
+  const mesh = new T.InstancedMesh(geo,m,n);
+  for (let i = 0; i < n; i++) { const [x,y,z,sx,sy,sz,c] = f(i); o.position.set(x,y,z); o.scale.set(sx,sy,sz); o.rotation.set(R(i)*.4,R(i+1)*6,R(i+2)*.4); o.updateMatrix(); mesh.setMatrixAt(i,o.matrix); mesh.setColorAt(i,new T.Color(c)); }
+  scene.add(mesh); return mesh;
+}
+const tone = i => [0xa99c86,0xc4b69a,0x8b7f6d][i%3];
+scatter(rockGeo,500,i => { const x = R(i+10)*70-30, z = R(i+600)*60-30, s = .05+R(i+9)*.14; return [x,H(x,z),z,s,s*.6,s,tone(i)]; });
+scatter(rockGeo,40,i => { let x = R(i+80)*60-25, z = R(i+90)*50-28; if (Math.hypot(x,z) < 8 || Math.abs(x-road(z)) < 3 || (z > -8 && z < 13 && x > 0)) x = -18-R(i)*12; const s = .5+R(i+4); circles.push([x,z,s*1.25+.4]); return [x,H(x,z)+s*.15,z,s,s*.7,s*.9,tone(i)]; });
+const blade = new T.ConeGeometry(.05,.4,3); blade.translate(0,.2,0);
+scatter(blade,900,i => { const x = R(Math.floor(i/6)+200)*60-25 + R(i)*.5, z = R(Math.floor(i/6)+300)*55-28 + R(i+3)*.5; return [x,H(x,z),z,1,.5+R(i),1,i%2 ? 0xa39a5e : 0x8a8a58]; });
+// Olive trees in the garden
+[[18,6],[21,12],[32,8],[38,-1],[19,-6],[29,15],[15,14],[35,-9]].forEach(([x,z],i) => {
+  const y = H(x,z), h = 3.4+R(i)*1.4; circles.push([x,z,.8]);
+  [0,1,2].forEach(k => box(0x6b5540,[.7-k*.14,h/2.2,.65-k*.13],[x+Math.sin(k*2+i)*.15,y+k*h/3+h/5,z]).rotation.z = Math.sin(k*3+i)*.18);
+  for (let k = 0; k < 14; k++) blob(k%2 ? 0x7d8560 : 0x697250,[.8+R(k+i)*.5,.55,.8],[x+Math.sin(k*2.3)*1.7,y+h+R(k)*1.4,z+Math.cos(k*1.7)*1.7]);
+});
+// Jerusalem: wall of separate stones and clustered houses
+scatter(cube,330,i => { const x = -33+(i%55)*1.22+(Math.floor(i/55)%2)*.6, k = Math.floor(i/55); return [x,.3+k*.7,-34+R(i)*.15,1.16,.66,1.4,tone(i)]; });
+for (let i = 0; i < 70; i++) { const x = R(i+31)*70-35, z = -39-R(i+77)*20, h = 2+R(i+5)*5 + (-39-z)*.1, w = 2+R(i)*3;
+  box(tone(i),[w,h,3],[x,h/2,z]); box(0xd2c4a4,[w+.2,.2,3.2],[x,h,z]); box(0x4a3a2a,[.5,.9,.1],[x+w*.2,h*.55,z+1.55]); }
+box(0xd8ccae,[9,11,5],[14,5.5,-55]);
+// Rock-cut tomb at (27,-4)
+const TX = 27, TZ = -4, TY = H(TX,TZ);
+[[-3.4,2.4,-2.6,3.4,5.2,5.4],[3.4,2.4,-2.6,3.4,5.2,5.4],[0,2.4,-5.6,3.6,5.2,.8],[0,4.3,-2.6,3.6,1.8,5.4]].forEach(([x,y,z,w,h,d]) => box(0xb0a288,[w,h,d],[TX+x,TY+y-.2,TZ+z]));
+[[-1.85,1.7,.14,.3,3.5],[1.85,1.7,.14,.3,3.5],[0,3.55,.14,4,.35]].forEach(([x,y,z,w,h]) => box(0x8d8068,[w,h,.2],[TX+x,TY+y,TZ+z]));
+scatter(rockGeo,30,i => { const top = i < 18; return top ? [TX-5+(i%9)*1.25, TY+5.3+R(i)*.5, TZ-1.4-(i>8)*2.6, 1.4,1,1.5, tone(i)] : [TX+(i%2 ? 1 : -1)*(5.6+R(i)*.5), TY+.8+R(i+1)*2.4, TZ-1-(i%6)*.8, 1.4,1.8,1.3, tone(i)]; });
+box(0x93866f,[3,.55,1.2],[TX,TY+.35,TZ-4.2]);
+const door = mesh(new T.CylinderGeometry(2.05,2.1,.55,13), 0x9b8e77, [1,1,1], [TX+4.2,TY+1.85,TZ+.7]); door.rotation.x = Math.PI/2;
+// Crosses
+const wood = 0x4a3220, base = H(0,0);
+[[0,0],[-4,-2],[4,-2]].forEach(([x,z],i) => { const y = H(x,z); box(wood,[.3,5,.3],[x,y+2.5,z-.3]); box(wood,[3,.28,.3],[x,y+4.2,z-.3]);
+  if (i) { tag({g:group([x,0,z])},"Robber (crime: robbery)",y+5.1); box(0x2a2228,[.5,1.8,.3],[x,y+3.1,z]); box(0x2a2228,[2.4,.2,.2],[x,y+4.1,z]); box(0x2a2228,[.4,.4,.4],[x,y+4.25,z]); } });
+function tag(n,name,y = 3.05){
+  const c = document.createElement("canvas"); c.width = 512; c.height = 80; const k = c.getContext("2d");
+  k.font = "bold 40px sans-serif"; k.textAlign = "center"; k.lineWidth = 8; k.strokeStyle = "#000"; k.strokeText(name,256,54); k.fillStyle = "#fff"; k.fillText(name,256,54);
+  const sp = new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c), depthTest:false, fog:false})); sp.scale.set(3,.47,1); sp.position.y = y; n.g.add(sp); n.tag = sp; return n;
+}
+function human(n){
+  const skin = 0xc98e5e, robe = n.up.children[0].material.color.getHex();
+  n.feet.forEach(f => f.visible = false);
+  const cyl = n.low.find(c => c.geometry && c.geometry.type === "CylinderGeometry"); if (cyl) { cyl.scale.y = .72; cyl.position.y = 1.05; }
+  n.legs = [-.18,.18].map(x => { const hip = group([x,1,0],n.g); box(robe,[.25,.5,.28],[0,-.23,0],hip); const knee = group([0,-.48,0],hip); box(skin,[.18,.46,.2],[0,-.22,0],knee); box(0x4a2a14,[.25,.1,.42],[0,-.47,.08],knee); return {hip,knee}; });
+  n.elbows = n.arms.map(a => { const e = group([0,-.5,0],a); a.children.filter(c => c !== e && c.position.y < -.6).forEach(c => { a.remove(c); e.add(c); c.position.y += .5; }); return e; });
+  box(0xb87c4e,[.09,.16,.09],[0,-.05,.31],n.head); box(0x5a2a20,[.18,.04,.02],[0,-.18,.29],n.head);
+  [-.13,.13].forEach(x => box(0x24140a,[.17,.045,.03],[x,.14,.29],n.head));
+  n.phase = 0; n.v = 0; return n;
+}
+function make(x,z,robe,veil,long){ const n = human(person(x,z,robe,0,0x2a1a10,{long, beard:!veil})); if (veil) { box(veil,[.76,.14,.72],[0,.42,-.03],n.head); box(veil,[.76,.8,.14],[0,0,-.38],n.head); } n.g.position.y = H(x,z); n.g.rotation.y = Math.atan2(-x,-z); return n; }
+const jesus = person(0,0,0xe8dfca,0,0x4a2a16,{long:true}); tag(jesus,"Jesus: King of the Jews");
+jesus.g.position.y = base+2.2; jesus.arms[0].rotation.z = -1.57; jesus.arms[1].rotation.z = 1.57; jesus.head.rotation.set(.55,0,.22); jesus.eyes.forEach(e => e.scale.y = .015); jesus.still = true;
+const mourners = [make(-2,5.5,0x2f4a78,0x8a9ac0), make(-3.3,5.8,0x6a3550,0xb89ab0), make(-2.6,6.9,0x55603c,0xc8b890), make(2.4,5.6,0x7a4a2a,0,true)];
+mourners.forEach(n => n.sad = true);
+["Mary, mother of Jesus","Mary, wife of Clopas","Mary Magdalene","John"].forEach((t,i) => tag(mourners[i],t,3.05+(i%2)*.4));
+[[4.5,3],[-5,2]].forEach(([x,z]) => { const n = make(x,z,0x7a2a22); box(wood,[.07,3,.07],[.7,1.5,0],n.g); n.g.rotation.y = 0; tag(n,"Soldier"); });
+const lumio_ = lumio(1.6,13); lumio_.spot = [.9,8,0,0]; lumio_.phase = 0; tag(lumio_,"Lumio",2.75); lumio_.g.position.y = H(1.6,13); lumio_.still = true;
+
+const fill = new T.DirectionalLight(0xfff0e0,.3); fill.position.set(5,8,12); scene.add(fill);
+
+/* Player, sound, speech bubbles */
+const pos = {x:0,z:15}; let yaw = 0, pitch = .1, mx = 0, my = 0, sid = null, lid = null, lx, ly, free = false, face = null, speaker = null, step = 0, ac;
+const stick = $("stick"), knob = $("knob"), view = renderer.domElement, bub = $("bub");
+function sound(){
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC || cfg.muted) return; if (ac) return ac.resume();
+  ac = new AC(); const buf = ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0, l = 0; i < d.length; i++) { l = (l+.02*(Math.random()*2-1))/1.02; d[i] = l*3; }
+  const s = ac.createBufferSource(), g = ac.createGain(); const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 350; s.buffer = buf; s.loop = true; g.gain.value = cfg.master/900; s.connect(f).connect(g).connect(ac.destination); s.start();
+}
+function thud(){ if (!ac) return; const s = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; s.frequency.value = 70; g.gain.setValueAtTime(.15,t); g.gain.exponentialRampToValueAtTime(.001,t+.09); s.connect(g).connect(ac.destination); s.start(); s.stop(t+.1); }
+function drag(e){ const r = stick.getBoundingClientRect(); let x = e.clientX-r.left-60, y = e.clientY-r.top-60; const s = Math.min(1,45/(Math.hypot(x,y)||1)); x *= s; y *= s; mx = x/45; my = y/45; knob.style.transform = `translate(${x}px,${y}px)`; }
+const stop = () => { sid = null; mx = my = 0; knob.style.transform = ""; };
+stick.onpointerdown = e => { sound(); sid = e.pointerId; stick.setPointerCapture(sid); drag(e); };
+stick.onpointermove = e => { if (e.pointerId === sid) drag(e); };
+stick.onpointerup = stick.onpointercancel = stop;
+view.onpointerdown = e => { lid = e.pointerId; lx = e.clientX; ly = e.clientY; view.setPointerCapture(lid); };
+view.onpointermove = e => { if (e.pointerId !== lid) return; face = null; yaw -= (e.clientX-lx)*.005; pitch = Math.max(-.5,Math.min(.6,pitch-(e.clientY-ly)*.004)); lx = e.clientX; ly = e.clientY; };
+view.onpointerup = view.onpointercancel = () => lid = null;
+const wait = s => new Promise(r => setTimeout(r,s*1000));
+function say(who,text){
+  const n = {LUMIO:lumio_, MARY:say.mary, JESUS:say.jesus}[who];
+  speaker = n || null; if (n) face = n.g;
+  bub.textContent = text; bub.className = who === "NOAH" ? "me" : ""; bub.hidden = false;
+  return new Promise(r => bub.onclick = () => { sound(); bub.hidden = true; speaker = null; r(); });
+}
+function verse(ref,html){ speaker = null; bub.className = "verse"; bub.innerHTML = html+"<small>"+ref+" (simple words)</small>"; bub.hidden = false; return new Promise(r => bub.onclick = () => { bub.hidden = true; r(); }); }
+const N = t => say("NOAH",t), L = t => say("LUMIO",t), J = t => say("JESUS",t), M = t => say("MARY",t);
+const walk = (n,x,z,speed = 1.4) => new Promise(done => n.to = {x,z,speed,done});
+const control = on => { free = on; stick.hidden = !on; if (on) face = null; else stop(); };
+const goal = t => { $("goal").textContent = t; $("goal").hidden = !t; };
+const near = (x,z,d) => new Promise(r => { const id = setInterval(() => { if (Math.hypot(pos.x-x,pos.z-z) < d) { clearInterval(id); r(); } },300); });
+const fade = async (v,text = "") => { if (text) $("fade").textContent = text; $("fade").style.opacity = v; await wait(1.8); if (!v) $("fade").textContent = ""; };
+const sky = c => { scene.background.setHex(c); scene.fog.color.setHex(c); };
+
+/* Story */
+const tween = (sec,fn) => new Promise(done => { let i = 0; const n = Math.ceil(sec*33), id = setInterval(() => { fn(Math.min(1,++i/n)); if (i >= n) { clearInterval(id); done(); } },30); });
+async function play(){
+  await wait(.5); await fade(0);
+  await N("Is it over?"); await wait(1.5);
+  await L("He has died."); await verse("John 19:30","Jesus said, <mark>It is finished.</mark>"); face = null; pitch = -.35; await wait(2.5);
+  pitch = .05; face = mourners[1].g; await wait(2);
+  control(true); goal("Look around. Go near the people when you are ready.");
+  [[road(-2),40],[road(6),-30]].forEach(([x,z],i) => { const n = tag(make(road(i*5+2),i*5+2,0x7a6a55,0x9a8a70),"Traveler"); walk(n,x,z,.7); });
+  await near(-2,6,4);
+  const joe = make(road(14),16,0x4a5a70), nic = make(road(16),17,0x7a5a3a); goal(""); tag(joe,"Joseph"); tag(nic,"Nicodemus",3.45);
+  box(0x9a5a34,[.3,.45,.3],[0,-.35,.15],nic.elbows[1]);
+  walk(joe,-1.5,6.5); await walk(nic,0,7.5);
+  await N("Who are they?"); await L("Joseph and Nicodemus. They came to bury him.");
+  control(false); face = jesus.g; pitch = .1;
+  const linen = group([0,0,0]), white = 0xe9e0ca;
+  mesh(new T.CylinderGeometry(.24,.17,1.7,9),white,[1,1,.7],[0,0,0],linen).rotation.x = Math.PI/2; blob(white,[.22,.18,.24],[0,0,1],linen);
+  [-.5,0,.5].forEach(z => box(0xc9bea4,[.48,.32,.07],[0,0,z],linen)); [-.33,.33].forEach(x => box(0x5a4026,[.08,.08,2.7],[x,-.2,0],linen));
+  const carry = () => {
+    const a = joe.g.position, h = joe.g.rotation.y; nic.g.position.x = a.x-Math.sin(h)*2.4; nic.g.position.z = a.z-Math.cos(h)*2.4; nic.g.rotation.y = h; nic.phase = joe.phase; nic.v = joe.v;
+    linen.position.set((a.x+nic.g.position.x)/2, (a.y+nic.g.position.y)/2+1.15, (a.z+nic.g.position.z)/2); linen.rotation.y = h;
+  };
+  joe.carry = nic.carry = true;
+  linen.visible = false;
+  walk(joe,1.2,1.1,1); await walk(nic,-1.2,1.1,1);
+  joe.faceTo = nic.faceTo = jesus.g; joe.reach = nic.reach = true; await wait(1.5);
+  await tween(4,k => { jesus.g.position.y = base+2.2*(1-k); jesus.arms[0].rotation.z = -1.57*(1-k); jesus.arms[1].rotation.z = 1.57*(1-k); });
+  joe.reach = nic.reach = false;
+  await tween(2.5,k => { jesus.g.position.set(1.2*k,H(0,1.4)*k+base*(1-k)+.3*k,1.4*k); jesus.g.rotation.set(-Math.PI/2*k,Math.PI/2*k,0); });
+  joe.stoop = nic.stoop = true; await wait(3);
+  jesus.g.visible = false; linen.visible = true; linen.position.set(0,H(0,1.4)+.35,1.4); linen.rotation.y = Math.PI/2; await wait(1.5);
+  joe.faceTo = nic.faceTo = null; joe.g.rotation.y = nic.g.rotation.y = Math.PI/2; joe.stoop = nic.stoop = false;
+  joe.carry = nic.carry = true;
+  await tween(1.5,k => linen.position.y = H(0,1.4)+.35+.8*k);
+  const timer = setInterval(carry,30);
+  control(true); goal("Follow them to the garden."); lumio_.spot = [24.6,4.6,TX,TZ];
+  walk(mourners[0],23,3); walk(mourners[1],22,2);
+  await walk(joe,26.6,2.4,1.1);
+  await near(TX,TZ+6,9); goal("");
+  await walk(joe,27,.6,.7); face = joe.g;
+  await walk(joe,TX,TZ+1,.6); await walk(joe,TX,TZ-5,.6);
+  clearInterval(timer); joe.carry = nic.carry = false; joe.stoop = nic.stoop = true;
+  const y0 = linen.position.y, z0 = linen.position.z;
+  await tween(2.5,k => { linen.position.set(TX,y0+(TY+.85-y0)*k,z0+(TZ-4.2-z0)*k); linen.rotation.y = Math.PI/2*k; linen.scale.set(1-.2*k,1-.2*k,1-.25*k); });
+  await wait(1.5); joe.stoop = nic.stoop = false;
+  await walk(nic,TX,TZ+1.2,.8); await walk(nic,TX+3,TZ+2,.9); await walk(joe,TX,TZ+1.2,.8);
+  walk(joe,door.position.x+2.5,TZ+1.3,1); await walk(nic,door.position.x+3.2,TZ+.9,1);
+  face = door; joe.carry = nic.carry = joe.push = nic.push = true;
+  const from = door.position.x, jx = joe.g.position.x, nx = nic.g.position.x;
+  await tween(5,k => { const m = (from-TX)*k, dx = from-m-door.position.x; door.position.x = from-m; door.rotation.y -= dx/2.05;
+    [[joe,jx],[nic,nx]].forEach(([n,x]) => { n.g.position.x = x-m; n.g.rotation.y = -Math.PI/2; n.v = .7; n.phase = m*4; }); });
+  joe.carry = nic.carry = joe.push = nic.push = false; await wait(1.5);
+  await verse("Matthew 27:59-60","Joseph wrapped him in clean cloth, laid him in his <mark>new tomb</mark>, and rolled a <mark>big stone</mark> over the door.");
+  await N("So that's it?"); await N("It's over?"); await L("Not yet."); await N("What do you mean?"); await L("...");
+  [joe,nic,mourners[0],mourners[1]].forEach((n,i) => walk(n,15-i,11+i,1));
+  await wait(5); control(false);
+  await fade(1,"Friday, late afternoon"); sky(0x4a4a68); sun.intensity = .2; [joe,nic,...mourners].forEach(n => n.g.visible = false);
+  pos.x = 24; pos.z = 7; yaw = -.27; pitch = 0; lumio_.g.position.set(22.8,H(22.8,4.5),4.5); lumio_.spot = [22.8,4.5,TX,TZ];
+  await fade(0); await N("How long are we staying here?"); await L("Until morning.");
+  await fade(1,"Saturday. All is quiet."); await wait(2); await fade(0);
+  await N("You said that yesterday."); await L("This morning is different."); await N("...Okay.");
+  await verse("Luke 24:7","Jesus said he must die and <mark>rise on the third day</mark>.");
+  await verse("How the days are counted","<mark>Friday</mark> buried (day 1), <mark>Saturday</mark> (day 2), <mark>Sunday</mark> he rose (day 3). A part of a day was counted as a day.");
+  await fade(1,"Sunday, early morning"); sky(0xe8c9a0); sun.intensity = .8; sun.color.setHex(0xffd9a0);
+  door.position.x = TX-4.2; linen.rotation.y = 0; linen.scale.set(1,.25,.8); await fade(0); control(true);
+  // John 20
+  const mary = tag(make(20,8,0x8a3a4a,0xc87a6a),"Mary Magdalene"); say.mary = mary; face = mary.g;
+  await walk(mary,26,1,1); await walk(mary,27,-.6,.6); await wait(2);
+  await M("The stone is moved! They have taken the Lord!");
+  await N("Who moved the stone?"); await L("Matthew's Gospel says an angel rolled it back."); await walk(mary,16,12,4);
+  const peter = tag(make(17,11,0x5a6a5a),"Peter"), john = tag(make(16,10,0x9a7a50,0,true),"John",3.45);
+  walk(peter,26,0,3); await walk(john,28,0,3.8); await wait(2);
+  await walk(peter,27,-1.8,1.5); face = door; await wait(3);
+  await N("Where is he?"); await L("Wait.");
+  walk(peter,15,12,1.4); await walk(john,14,10,1.4); peter.g.visible = john.g.visible = false;
+  mary.g.position.set(20,H(20,8),8); face = mary.g; await walk(mary,26,.8,1); mary.sad = true; mary.faceTo = door; await wait(2); mary.stoop = true; await wait(3); mary.stoop = false;
+  const risen = tag(make(29.6,2,0xfdfaf0,0,true),"Jesus"); say.jesus = risen; risen.g.visible = false;
+  await wait(1); risen.g.visible = true; risen.look = mary.g;
+  await J("Woman, why are you crying? Who are you looking for?");
+  await M("Sir, if you moved him, tell me where he is."); 
+  await J("Mary."); mary.sad = false; mary.look = risen.g; await wait(1.5);
+  await M("Rabboni! (Teacher!)");
+  await J("Do not hold on to me. Go to my brothers and tell them I am going up to my Father.");
+  await verse("Luke 24:6","<mark>He is not here. He has risen!</mark>");
+  await walk(mary,16,12,3.5);
+  await N("He's alive?"); await L("Yes."); await N("..."); await wait(3); await N("He actually came back."); await wait(4);
+  goal("He is risen."); await wait(3); await fade(1,"Back to Jerusalem"); location.href = "story4.html";
+}
+
+function resize(){ camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); }
+addEventListener("resize",resize); resize();
+const turn = (a,b,k) => a + Math.atan2(Math.sin(b-a),Math.cos(b-a))*k, head = new T.Vector3();
+let prev = 0, frame;
+function loop(now){
+  frame = requestAnimationFrame(loop);
+  const dt = Math.min((now-prev)/1000,.05), t = now/1000; prev = now;
+  if (free) {
+    const s = Math.sin(yaw), c = Math.cos(yaw), ok = (x,z) => x > -28 && x < 37 && z > -31 && z < 30 && !(Math.abs(x-TX) < 7.3 && z > TZ-6.5 && z < TZ+2.6) && !actors.some(n => !n.still && n.g.visible && Math.hypot(x-n.g.position.x,z-n.g.position.z) < 1.2 && Math.hypot(x-n.g.position.x,z-n.g.position.z) < Math.hypot(pos.x-n.g.position.x,pos.z-n.g.position.z)) && !(Math.hypot(x-lumio_.g.position.x,z-lumio_.g.position.z) < 1.2 && Math.hypot(x-lumio_.g.position.x,z-lumio_.g.position.z) < Math.hypot(pos.x-lumio_.g.position.x,pos.z-lumio_.g.position.z)) && !circles.some(([a,b,r]) => Math.hypot(x-a,z-b) < r+.3 && Math.hypot(x-a,z-b) < Math.hypot(pos.x-a,pos.z-b));
+    const vx = (mx*c+my*s)*3.6*dt, vz = (my*c-mx*s)*3.6*dt, before = Math.sin(step);
+    if (ok(pos.x+vx,pos.z)) pos.x += vx; if (ok(pos.x,pos.z+vz)) pos.z += vz;
+    step += Math.hypot(vx,vz)*2.4; if (before*Math.sin(step) < 0) thud();
+  }
+  if (face) yaw = turn(yaw, Math.atan2(pos.x-face.position.x,pos.z-face.position.z), dt*2);
+  camera.position.set(pos.x, H(pos.x,pos.z)+2.1+Math.abs(Math.sin(step))*.03, pos.z); camera.rotation.set(pitch,yaw,0);
+  actors.forEach((n,i) => {
+    if (n.still) return;
+    let swing = 0, want = 0, dx = 0, dz = 0, d = 0; const p = n.g.position, k = Math.min(1,dt*6);
+    if (n.to) {
+      dx = n.to.x-p.x; dz = n.to.z-p.z; d = Math.hypot(dx,dz);
+      if (d < .12 || (free && d < 1.5 && Math.hypot(pos.x-n.to.x,pos.z-n.to.z) < 1.5)) { const done = n.to.done; n.to = null; n.v = 0; done(); }
+      else { const a = Math.atan2(dx,dz); n.g.rotation.y = turn(n.g.rotation.y,a,k); want = Math.min(n.to.speed, d*1.8+.25)*Math.max(0,Math.cos(a-n.g.rotation.y)); }
+    } else { const f = n.faceTo || n.look; if (f) n.g.rotation.y = turn(n.g.rotation.y, Math.atan2(f.position.x-p.x,f.position.z-p.z), dt*3); }
+    n.v += (want-n.v)*Math.min(1,dt*4);
+    if (n.to && d) { const m = Math.min(d,n.v*dt); p.x += dx/d*m; p.z += dz/d*m; n.phase += m*3.4; }
+    const amp = Math.min(1,n.v/.8); swing = Math.sin(n.phase)*amp;
+    // keep space around the player and each other
+    const push = (o,r) => { const ox = p.x-o.x, oz = p.z-o.z, q = Math.hypot(ox,oz); if (q < r && q > .01) { p.x += ox/q*(r-q); p.z += oz/q*(r-q); } };
+    if (free) push(pos,1.4);
+    if (!n.carry) actors.forEach(m => { if (m !== n && !m.still && m.g.visible) push(m.g.position,.9); });
+    const breath = Math.sin(t*1.7+i)*.012;
+    p.y = H(p.x,p.z) + Math.abs(Math.cos(n.phase))*.06*amp;
+    n.legs.forEach((leg,j) => { const q = n.phase+j*Math.PI; leg.hip.rotation.x = Math.sin(q)*.55*amp; leg.knee.rotation.x = Math.max(0,-Math.cos(q))*.9*amp; });
+    n.arms.forEach((a,j) => { a.rotation.x += ((n.reach ? -2.5 : n.push ? -1.45 : n.carry ? -.45 : n.sad && !amp ? -.5 : (j ? 1 : -1)*swing*.5) - a.rotation.x)*k; n.elbows[j].rotation.x += ((n.reach ? -.2 : n.push ? -.1 : n.carry ? -1.1 : n.sad && !amp ? -1.6 : -.15-amp*.25) - n.elbows[j].rotation.x)*k; });
+    n.up.rotation.x += ((n.stoop ? .75 : n.push ? .45 : n.sad && !amp ? .2+Math.sin(t*4+i)*.02 : amp*.07+breath) - n.up.rotation.x)*k;
+    n.up.rotation.y = swing*.08; n.up.rotation.z = amp ? 0 : Math.sin(t*.5+i*2)*.025;
+    n.head.rotation.x += ((n.sad ? .35 : 0) - n.head.rotation.x)*k; n.head.rotation.y += ((amp > .1 || n.look ? 0 : Math.sin(t*.35+i*2)*.35) - n.head.rotation.y)*k*.4;
+    n.eyes.forEach(e => e.scale.y = (t+i*1.3)%3.8 < .12 ? .02 : .11);
+    if (n.tag) n.tag.visible = Math.hypot(pos.x-p.x,pos.z-p.z) < 16;
+  });
+  const l = lumio_.g.position, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  // Lumio walks to his own spot, then stands and looks at what matters there
+  const goTo = lumio_.spot, gx = goTo[0]-l.x, gz = goTo[1]-l.z, gd = Math.hypot(gx,gz);
+  let go = 0;
+  if (gd > .1) {
+    const a = Math.atan2(gx,gz), m = Math.min(gd,1.5*dt, gd*dt*2+.01);
+    lumio_.g.rotation.y = turn(lumio_.g.rotation.y,a,dt*6); l.x += gx/gd*m; l.z += gz/gd*m; lumio_.phase += m*6; go = Math.sin(lumio_.phase);
+  } else lumio_.g.rotation.y = turn(lumio_.g.rotation.y, Math.atan2(goTo[2]-l.x,goTo[3]-l.z), dt*3);
+  lumio_.feet.forEach((f,j) => { const q = j ? -go : go; f.position.z = q*.22; f.position.y = go ? Math.max(0,Math.cos(lumio_.phase+j*Math.PI))*.1 : 0; });
+  lumio_.arms.forEach((a,j) => a.rotation.x = (j ? 1 : -1)*go*.35);
+  lumio_.head.rotation.x += ((go ? 0 : -.2)-lumio_.head.rotation.x)*dt*3;
+  l.y = H(l.x,l.z);
+  renderer.render(scene,camera);
+  if (!bub.hidden) {
+    let x = innerWidth/2, y = innerHeight*.6;
+    if (speaker) { head.copy(speaker.g.position); head.y += 3; head.project(camera); if (head.z < 1) { x = (head.x+1)*innerWidth/2; y = (1-head.y)*innerHeight/2; } }
+    bub.style.left = Math.max(8,Math.min(innerWidth-238,x-115))+"px"; bub.style.top = Math.max(60,Math.min(innerHeight-290,y-bub.offsetHeight))+"px";
+  }
+}
+frame = requestAnimationFrame(loop);
+document.addEventListener("visibilitychange",() => { cancelAnimationFrame(frame); if (ac) document.hidden ? ac.suspend() : ac.resume(); if (!document.hidden) { prev = performance.now(); frame = requestAnimationFrame(loop); } });
+["contextmenu","gesturestart","dblclick"].forEach(n => document.addEventListener(n,e => e.preventDefault()));
+play();
+</script></body></html>
