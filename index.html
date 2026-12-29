@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#4b3a6e">
 <title>The Living Word</title>
+<meta name="claude:search" content="The Living Word is a blocky 3D Bible adventure game for phones. You follow a boy named Noah and a robot named Lumio through a story that includes the Good Samaritan parable.">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;color:#fff3d6;font-family:Georgia,serif}
@@ -83,14 +84,14 @@ function initAudio(){
   const buf = ac.createBuffer(1, ac.sampleRate * 4, ac.sampleRate), d = buf.getChannelData(0);
   for (let i = 0, last = 0; i < d.length; i++) { last = (last + .02 * (Math.random()*2 - 1)) / 1.02; d[i] = last * 3; }
   const src = ac.createBufferSource(), lp = ac.createBiquadFilter(), wind = ac.createGain();
-  src.buffer = buf; src.loop = true; lp.type = "lowpass"; lp.frequency.value = 500; wind.gain.value = .25;
+  src.buffer = buf; src.loop = true; lp.type = "lowpass"; lp.frequency.value = 500; wind.gain.value = .6;
   src.connect(lp).connect(wind).connect(ambGain); src.start();
   const lfo = ac.createOscillator(), depth = ac.createGain();
   lfo.frequency.value = .09; depth.gain.value = 220; lfo.connect(depth).connect(lp.frequency); lfo.start();
   // Soft warm chord
   [130.8, 196, 329.6].forEach(f => {
     const o = ac.createOscillator(), g = ac.createGain();
-    o.frequency.value = f; g.gain.value = .018; o.connect(g).connect(ambGain); o.start();
+    o.frequency.value = f; g.gain.value = .03; o.connect(g).connect(ambGain); o.start();
   });
   // Occasional birds
   setInterval(() => {
@@ -111,7 +112,7 @@ const sndSelect = () => tone(520, 700, .12, .2);
 const sndConfirm = () => [523, 659, 784].forEach((f,i) => tone(f, f, .35, .18, i*.08));
 const sndTransition = () => { tone(180, 900, 1, .2); tone(270, 1350, 1, .08, .1); };
 function applyVolume(){
-  $("mute").textContent = cfg.muted ? "Sound off" : "Sound on";
+  $("mute").textContent = cfg.muted ? "Sound off" : ac ? "Sound on" : "Tap for sound";
   if (!ac) return;
   masterGain.gain.value = cfg.muted ? 0 : cfg.master/100;
   sfxGain.gain.value = cfg.sfx/100;
@@ -281,7 +282,10 @@ $("cont").onclick = () => {
 const showQuality = () => document.querySelectorAll("[data-q]").forEach(b => b.classList.toggle("on", b.dataset.q === cfg.quality));
 $("set").onclick = () => { firstTap(); sndSelect(); $("modal").classList.add("open"); };
 $("close").onclick = () => { sndConfirm(); $("modal").classList.remove("open"); };
-$("mute").onclick = () => { initAudio(); cfg.muted = !cfg.muted; applyVolume(); save(); sndSelect(); };
+$("mute").onclick = () => {
+  if (!ac && !cfg.muted) { initAudio(); sndConfirm(); return; }
+  initAudio(); cfg.muted = !cfg.muted; applyVolume(); save(); sndSelect();
+};
 ["master","sfx"].forEach(k => {
   $(k).value = cfg[k];
   $(k).oninput = e => { initAudio(); cfg[k] = +e.target.value; applyVolume(); save(); };
